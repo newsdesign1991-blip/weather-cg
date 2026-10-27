@@ -302,7 +302,7 @@ function wire() {
   $('#bulApply').onclick = () => mapDrop(() => applyBulletin($('#bulPaste').value), '#bulApply');
   foldWire($('#bulManual'), 'wcg_bul_manual_open');
   // 통보문 불러오기·묶음 선택 후 바로 칠하기·통째 붙여넣기·데스크톱 날씨누리 창 읽기
-  $('#bulLoad').onclick = () => fetchBulletin();
+  $('#bulLoad').onclick = (e) => fetchBulletin(e);   // 누른 자리 = 사이드바 물결 중심(js/map-drop.js)
   $('#bulPaintPick').onclick = () => mapDrop(bulPaintPick, '#bulPaintPick');
   $('#bulPaste').onpaste = bulOnPaste;
   if (bulHasWnd()) {   // 데스크톱(새 판): '단기예보 열기'를 앱 안 창으로 — 뜰 때마다 통보문을 읽어 온다

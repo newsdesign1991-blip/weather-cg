@@ -320,15 +320,20 @@ function bulShowPage(page, src) {
 
 // [통보문 불러오기] — 헬퍼 /api/kma 로 날씨누리 단기예보(전국) 페이지를 받아 묶음을 나눈다. 인증키·API 한도를 안 쓴다.
 // 반환: 묶음을 채웠거나 정상 '없음'이면 true, 못 불러왔으면 false, 더 새 요청에 밀렸으면 null.
-async function fetchBulletin() {
+async function fetchBulletin(ev) {
   const seq = ++bulFetchSeq;
   const stale = () => seq !== bulFetchSeq;
   const fail = (f) => { if (stale()) return null; showBulResult({ ...f, src: 'fetch' }); return false; };
+  // 사이드바 물결(js/map-drop.js, 10-28) — 누르자마자: 지금 사이드바를 찍고 → '불러오는 중'으로 바꾼 뒤 누른 자리에서 걷음(사이드바 살짝 눌림).
+  // 중심 = 마우스로 누른 그 자리(ev), 키보드·[다시 시도]면 버튼 가운데. 결과는 그 뒤(물결이 아직 퍼지는 중이면 고리 안쪽에서) 늘 하던 도착 효과로
+  const shot = await panelDropShot(ev && ev.detail > 0 && (ev.clientX || ev.clientY) ? { x: ev.clientX, y: ev.clientY } : '#bulLoad');
+  if (stale()) return null;
   showBulResult({ kind: 'busy', src: 'fetch' });
   // 작업 중 효과(js/busy-fx.js) — 섹션 흐름 + 버튼 띠 + 날짜 줄 자리에 빛 훑는 막대. 실패·밀려남·헬퍼 꺼짐도 finally에서 끄고
   // (결과 카드가 바뀌면 showBulResult가 먼저 끈다 — 그래야 도착 효과 때 날짜 줄이 보인다), 칸을 채웠거나 정상 '없음'일 때만 도착 효과.
   const fx = bulLoadFx = [fxSec('fct'), $('#bulLoad'), $('#bulPickRow')];
   fxBusy(fx, true, { lines: 3, maxMs: 90000 });
+  panelDropGo(shot);
   let got = '';   // 보여 준 결과 종류('ok' | 'none') — 도착 효과용
   try {
     const hp = await pingHelper();

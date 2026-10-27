@@ -373,12 +373,12 @@ test('화면 배선 — 불러오기 버튼·날짜 고르기·결과 카드·�
   assert.match(html, /id="bulPaintPick" disabled>선택한 묶음 칠하기/);
   assert.match(html, /<a class="btn linkBtn" id="bulOpen" href="https:\/\/www\.weather\.go\.kr\/w\/forecast\/overall\/short-term\.do"/);
   const wire = sliceBetween('function wire() {', '\n}\n');
-  assert.match(wire, /\$\('#bulLoad'\)\.onclick = \(\) => fetchBulletin\(\);/);
+  assert.match(wire, /\$\('#bulLoad'\)\.onclick = \(e\) => fetchBulletin\(e\);/);   // 누른 자리 = 사이드바 물결 중심
   assert.match(wire, /\$\('#bulPaintPick'\)\.onclick = \(\) => mapDrop\(bulPaintPick, '#bulPaintPick'\);/);   // 칠하면 NameDrop 물결(js/map-drop.js)
   assert.match(wire, /\$\('#bulPaste'\)\.onpaste = bulOnPaste;/);
   assert.match(wire, /window\.wcgDesktop\.onWnuri\(bulFromWnuri\)/);
   // 불러오기 주소: weather.go.kr 먼저, 허용 목록 밖(400)이면 kma.go.kr(302 경유)
-  const f = sliceBetween('async function fetchBulletin() {', '\n}\n');
+  const f = sliceBetween('async function fetchBulletin(ev) {', '\n}\n');
   assert.match(f, /for \(const u of \[BUL_PAGE_URL, BUL_PAGE_VIA\]\)/);
   assert.match(html, /const BUL_PAGE_VIA = 'https:\/\/www\.kma\.go\.kr\/w\/forecast\/overall\/short-term\.do';/);
   // 다른 작업을 열면 고르기·카드도 비운다
