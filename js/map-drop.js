@@ -164,7 +164,12 @@ function mdCreate(cv, oldSrc, opts) {
         raf = requestAnimationFrame(step);
       });
     },
-    stop() { stopped = true; cancelAnimationFrame(raf); try { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { /* 이미 끝남 */ } },
+    // GPU 정리(loseContext)는 덮개를 치운 뒤 조금 있다가 — 화면에 붙어 있는 채로(같은 프레임 포함) 끄면 그 프레임에 덮개가 통째로 흰색으로
+    // 한 번 보였음(10-28 사용자 '물방울 끝나고 한 번 깜빡', 사이드바 물결에서 녹화로 잡음). 부르는 쪽은 cv.remove() 먼저
+    stop() {
+      if (stopped) return; stopped = true; cancelAnimationFrame(raf);
+      setTimeout(() => { try { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { /* 이미 끝남 */ } }, 300);
+    },
   };
 }
 // 화면이 다 그려질 때까지(프레임이 연달아 need 번 제때 오면) — 최대 maxMs. 칠한 뒤 무거운 그리기가 끝나야 고리가 끊김 없이 퍼진다(Graph CG framesSettle)
@@ -235,7 +240,7 @@ function mapDropGo(shot) {
   let d = null;
   try { d = mdCreate(cv, shot, { reveal: true, origin: og }); } catch (e) { d = null; }
   if (!d) { cv.remove(); return false; }
-  const cur = _mdCur = { end() { d.stop(); cv.remove(); if (_mdCur === cur) _mdCur = null; } };
+  const cur = _mdCur = { end() { cv.remove(); d.stop(); if (_mdCur === cur) _mdCur = null; } };
   mdSettle(600, 4).then(() => { if (_mdCur !== cur) return null; mdBounce(stage, og, r); return d.play(); })   // 새 지도를 다 그린 뒤 고리 시작(멈칫 없게) + 튕김
     .then(() => cur.end(), () => cur.end());
   return true;
@@ -286,7 +291,7 @@ function panelDropGo(shot) {
   if (!d) { cv.remove(); return false; }
   // 고리 빠르기 = 작업창과 같은 픽셀 빠르기(10-28 사용자 '둘 다 원래 속도로') — 셰이더 빠르기는 덮개 높이 비율이라 높이 비로 맞춤
   const er = mdRect(), sp = 0.75 * (er ? er.h : r.h) / r.h;
-  const cur = _mdPanel = { end() { d.stop(); cv.remove(); if (_mdPanel === cur) _mdPanel = null; } };
+  const cur = _mdPanel = { end() { cv.remove(); d.stop(); if (_mdPanel === cur) _mdPanel = null; } };
   // 누르자마자 시작(10-28 사용자 '바로 시작, 지금 약간 딜레이') — 바뀐 화면이 가벼워(카드 하나) 기다림 짧게
   mdSettle(150, 2).then(() => { if (_mdPanel !== cur) return null; mdPress(p, cv, r); return d.play(sp); }).then(() => cur.end(), () => cur.end());
   return true;

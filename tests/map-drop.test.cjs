@@ -92,6 +92,12 @@ test('[통보문 불러오기] 사이드바 물결(10-28): 결과 보이기 직�
   assert.equal(ctx.api.panelDropGo({ key: '0,0,10,10' }), false, '사이드바 자리를 못 찾으면 안 함');
 });
 
+test('끝낼 때 덮개를 먼저 치우고 GPU 정리(loseContext)는 나중에 — 붙은 채로 끄면 한 프레임 흰 덮개(10-28 깜빡임)', () => {
+  assert.equal((src.match(/end\(\) \{ cv\.remove\(\); d\.stop\(\);/g) || []).length, 2, '작업창·사이드바 둘 다 치우고 → 정리');
+  assert.doesNotMatch(src, /d\.stop\(\); cv\.remove\(\)/);
+  assert.match(src, /stop\(\) \{\n\s+if \(stopped\) return; stopped = true; cancelAnimationFrame\(raf\);\n\s+setTimeout\(\(\) => \{ try \{ const x = gl\.getExtension\('WEBGL_lose_context'\); if \(x\) x\.loseContext\(\); \}/);
+});
+
 test('메인 찍기 처리기는 메인 창 주 프레임만, 사각형은 정수·최소 크기, 너무 크면 줄임', () => {
   const m = read('desktop/main.js');
   const h = m.slice(m.indexOf("ipcMain.handle('wcg:capture'"), m.indexOf('\n});', m.indexOf("ipcMain.handle('wcg:capture'")));
