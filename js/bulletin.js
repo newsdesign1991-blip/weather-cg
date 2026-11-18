@@ -382,8 +382,9 @@ function bulTitleTexts(kind) {
 }
 // 데이터별 표준 제목·단위(10-10 — 강수·적설 + 생활기상·미세먼지). 제목 줄·단위 줄이 이 목록 중 하나와 '통째로' 같을 때만
 // 새 데이터의 문구로 바꾼다(사용자가 고친 제목은 그대로). 바꿨으면 true. 부르는 쪽이 renderTexts().
-const AUTO_TITLE_RE = /^(예상\s*(강수량|적설량?|적설\s*·\s*강수량)|자외선\s*지수|대기\s*정체\s*지수|초?미세먼지\s*(농도|예보)(\s*\(24시간\s*평균\))?|오존\s*예보)$/;
-const AUTO_UNIT_RE = /^단위\s*:\s*(mm|cm|cm\s*·\s*mm|㎍\/㎥|μg\/m³|지수|등급)$/i;
+// 기온(11-18 — js/temp-load.js)의 '아침 최저기온'·'낮 최고기온'·'단위 : ℃'도 같은 목록 — 강수 ↔ 기온을 오가며 서로 바꾼다
+const AUTO_TITLE_RE = /^(예상\s*(강수량|적설량?|적설\s*·\s*강수량)|자외선\s*지수|대기\s*정체\s*지수|초?미세먼지\s*(농도|예보)(\s*\(24시간\s*평균\))?|오존\s*예보|(아침\s*)?최저\s*기온|(낮\s*)?최고\s*기온)$/;
+const AUTO_UNIT_RE = /^단위\s*:\s*(mm|cm|cm\s*·\s*mm|㎍\/㎥|μg\/m³|지수|등급|℃|°C)$/i;
 function autoTitleTexts(title, unit) {
   let changed = false;
   for (const t of S.texts || []) {

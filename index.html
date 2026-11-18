@@ -626,6 +626,19 @@
         <p class="hint" id="bulInfo" style="margin-bottom:0"></p>
         <div class="bulList" id="bulList"></div>
 
+        <!-- 기온으로 색칠(11-18) — 단기예보 육상의 도시별 기온, 기상청 예보 해설 기온 분포도 색(1℃). 불러오기·고르기·칠하기는 js/temp-load.js -->
+        <div class="subhead" style="margin-top:14px">기온으로 색칠 <span>· 내일·모레 최저·최고</span></div>
+        <div class="bulBox">
+          <div class="btns" style="margin:0"><button class="pri" id="taLoad" style="flex:1" title="기상청 최신 단기예보의 시군별 아침 최저·낮 최고 기온을 가져와요">기온 불러오기</button></div>
+          <div class="wrnRes" id="taResult" role="status" aria-live="polite" hidden></div>
+          <div id="taPickRow" style="display:none">
+            <div class="subhead">색칠할 기온 선택</div>
+            <div class="bulChoices" id="taPick" role="group" aria-label="기온 고르기"></div>
+            <button type="button" class="pri bulPaintPick" id="taPaint" disabled>선택한 기온 칠하기</button>
+          </div>
+        </div>
+        <p class="hint" id="taInfo" style="margin-bottom:0"></p>
+
         <!-- 기상청 예보 API로 색칠 (성격이 다른 메뉴 — 배경색으로 구분). 잘 안 써서 기본 접힘 —
              제목 줄(#fctFoldHead)을 누르면 펼침/접힘, 펼침 상태는 localStorage 'wcg_fct_api_open'(wire()에서 foldWire로 배선 — 접이식 묶음 공용) -->
         <button type="button" class="subhead subFoldHead" id="fctFoldHead" aria-expanded="false" aria-controls="fctFold">기상청 예보 API로 색칠 <span>· 단기·중기</span></button>
@@ -1585,9 +1598,10 @@ API마다 <b>활용신청</b>을 따로 해야 합니다 — 키가 맞아도 �
 <script src="js/pointer-drag.js?v=aa99387f"></script>
 <script src="js/warnings.js?v=3928ea5a"></script>
 <script src="js/warnings-apply.js?v=580d7788"></script>
-<script src="js/bulletin.js?v=c440327d"></script>
+<script src="js/bulletin.js?v=b4c14709"></script>
 <script src="js/bulletin-load.js?v=27d65d87"></script>
-<script src="js/forecast-panel.js?v=2b7687d6"></script>
+<script src="js/temp-load.js?v=303731b7"></script>
+<script src="js/forecast-panel.js?v=2af6f678"></script>
 <script src="js/warnings-load.js?v=053a6224"></script>
 <script src="js/data-maps.js?v=f68fd9c7"></script>
 <script src="js/data-load.js?v=86670eae"></script>
@@ -1606,7 +1620,7 @@ API마다 <b>활용신청</b>을 따로 해야 합니다 — 키가 맞아도 �
 <script src="js/ae-geo.js?v=5a2d497a"></script>
 <script src="js/export-dialog.js?v=7c347b4d"></script>
 <script src="js/project-io.js?v=727be0b2"></script>
-<script src="js/wiring.js?v=5884ae88"></script>
+<script src="js/wiring.js?v=2266a291"></script>
 <script src="js/anim.js?v=f78a747b"></script>
 <script src="js/timeline-plan.js?v=d051c4b7"></script>
 <script src="js/timeline-ui.js?v=8c3c0a46"></script>
