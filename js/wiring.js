@@ -310,6 +310,7 @@ function wire() {
   $('#taGridOn').checked = taGridPref();
   $('#taGridOn').onchange = (e) => taGridPrefSet(e.target.checked);
   $('#taGridClear').onclick = () => taGridClear();
+  gfKindsWire();   // 격자 예보 항목 칩(js/grid-load.js)
   $('#bulPaste').onpaste = bulOnPaste;
   if (bulHasWnd()) {   // 데스크톱(새 판): '단기예보 열기'를 앱 안 창으로 — 뜰 때마다 통보문을 읽어 온다
     const a = $('#bulOpen');

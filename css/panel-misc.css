@@ -26,6 +26,17 @@
   .bulChoiceMeta { grid-column: 1; color: var(--on-surface-var); font-size: 11px; font-weight: 400; }
   .bulChoice:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   .bulPaintPick { width: 100%; margin-top: 10px; }
+  /* 격자 예보 항목·시각 칩(js/grid-load.js — 11-19) */
+  .gfKinds { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 10px; }
+  .gfChip { height: auto; min-width: 0; padding: 6px 9px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap; line-height: 1.2;
+    background: var(--surface-c); color: var(--on-surface); border: 1px solid var(--outline-var); box-shadow: none; }
+  .gfChip:hover { background: var(--btn-hover); border-color: var(--primary); }
+  .gfChip[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .bulChoices.gfWhen { gap: 8px; }
+  .gfDay { display: grid; grid-template-columns: 62px 1fr; align-items: start; gap: 6px; }
+  .gfDayName { font-size: 12px; font-weight: 700; padding-top: 6px; color: var(--on-surface); white-space: nowrap; }
+  .gfChips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .gfChips .gfChip { padding: 5px 6px; min-width: 42px; }
   .bulOptions { display: grid; gap: 6px; margin: 12px 0; }
   /* 기상청 예보 API 박스 — 통보문(파랑 계열)과 성격이 다름을 배경색으로 확실히 구분(예보 전용색).
      접이식 묶음 안 상자(.subFoldBox — 특보 '자동이 안 될 때')도 같은 모양 */

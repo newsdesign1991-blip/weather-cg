@@ -360,7 +360,11 @@ function dataLegendItems(st) {
   return sc.steps.map((p) => ({ col: dataColOf(sk, p.k), txt: p.k })).filter((it) => used.has(it.col.toUpperCase()));
 }
 // 범례·타임라인·AE 칠 레이어 이름이 쓰는 '자동 항목' — 데이터 지도면 단계, 아니면 특보 목록(태풍은 부르는 쪽이 따로)
-function autoLegendItems() { return curStyle().data ? dataLegendItems(S.style) : wrnLegendItems(); }
+function autoLegendItems() {
+  const g = gfLegendItems();   // 격자 예보 비·눈·강수량 등(js/grid-load.js) — 칠한 단계
+  if (g) return g;
+  return curStyle().data ? dataLegendItems(S.style) : wrnLegendItems();
+}
 // 칠한 곳 수 — 단계 색별(대문자 색 → 수)
 function dataFillCounts(st) {
   const n = {};

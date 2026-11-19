@@ -128,7 +128,7 @@
 <link rel="stylesheet" href="css/menus-windows.css?v=8a0837a4">
 <link rel="stylesheet" href="css/timeline.css?v=2c679cec">
 <link rel="stylesheet" href="css/dialogs.css?v=87d12efe">
-<link rel="stylesheet" href="css/panel-misc.css?v=df9eac86">
+<link rel="stylesheet" href="css/panel-misc.css?v=27942128">
 <link rel="stylesheet" href="css/data-maps.css?v=11a3cd7a">
 <link rel="stylesheet" href="css/toss-modal.css?v=4d4a20ab">
 <link rel="stylesheet" href="css/dropdown.css?v=fba3cc7e">
@@ -626,17 +626,19 @@
         <p class="hint" id="bulInfo" style="margin-bottom:0"></p>
         <div class="bulList" id="bulList"></div>
 
-        <!-- 기온으로 색칠(11-18) — 단기예보 육상의 도시별 기온, 기상청 예보 해설 기온 분포도 색(1℃). 불러오기·고르기·칠하기는 js/temp-load.js -->
-        <div class="subhead" style="margin-top:14px">기온으로 색칠 <span>· 내일·모레 최저·최고</span></div>
+        <!-- 기온·비/눈·강수량으로 색칠(11-18 기온, 11-19 격자 예보 항목) — 단기예보 육상의 도시별 기온 + 동네예보 5km 격자.
+             불러오기·아침·낮 기온은 js/temp-load.js, 다른 항목(시각 기온·비/눈·강수량·적설·강수확률·하늘·바람·습도)은 js/grid-load.js -->
+        <div class="subhead" style="margin-top:14px">기온·비/눈·강수량으로 색칠 <span>· 단기예보 5km</span></div>
         <div class="bulBox">
-          <div class="btns" style="margin:0"><button class="pri" id="taLoad" style="flex:1" title="기상청 최신 단기예보의 시군별 아침 최저·낮 최고 기온을 가져와요">기온 불러오기</button></div>
+          <div class="gfKinds" id="gfKinds" role="group" aria-label="칠할 항목"></div>
+          <div class="btns" style="margin:0"><button class="pri" id="taLoad" style="flex:1" title="기상청 최신 단기예보(시군별 아침 최저·낮 최고 + 5km 격자 예보)를 가져와요">예보 불러오기</button></div>
           <div class="wrnRes" id="taResult" role="status" aria-live="polite" hidden></div>
           <div id="taPickRow" style="display:none">
-            <div class="subhead">색칠할 기온 선택</div>
-            <div class="bulChoices" id="taPick" role="group" aria-label="기온 고르기"></div>
+            <div class="subhead" id="taPickHead">색칠할 기온 선택</div>
+            <div class="bulChoices" id="taPick" role="group" aria-label="때 고르기"></div>
             <!-- 5km 격자(11-19) — 켜면 칠할 때 동네예보 격자를 받아 시군 칠 위에 해설 지도처럼 촘촘히 얹는다(선택은 이 컴퓨터에 기억) -->
             <label class="swtch" title="기상청 5km 격자 예보로 섬·바닷가까지 예보 해설 지도처럼 칠해요. 끄면 시군마다 한 색"><span>5km 격자로 촘촘하게</span><input type="checkbox" id="taGridOn" checked></label>
-            <button type="button" class="pri bulPaintPick" id="taPaint" disabled>선택한 기온 칠하기</button>
+            <button type="button" class="pri bulPaintPick" id="taPaint" disabled>선택한 예보 칠하기</button>
           </div>
         </div>
         <p class="hint" id="taInfo" style="margin-bottom:0"></p>
@@ -1601,12 +1603,13 @@ API마다 <b>활용신청</b>을 따로 해야 합니다 — 키가 맞아도 �
 <script src="js/pointer-drag.js?v=aa99387f"></script>
 <script src="js/warnings.js?v=3928ea5a"></script>
 <script src="js/warnings-apply.js?v=85d8b342"></script>
-<script src="js/bulletin.js?v=9b6926c2"></script>
+<script src="js/bulletin.js?v=203e2c00"></script>
 <script src="js/bulletin-load.js?v=27d65d87"></script>
-<script src="js/temp-load.js?v=d91a4719"></script>
+<script src="js/temp-load.js?v=245ebecc"></script>
+<script src="js/grid-load.js?v=2674f6eb"></script>
 <script src="js/forecast-panel.js?v=08231beb"></script>
 <script src="js/warnings-load.js?v=053a6224"></script>
-<script src="js/data-maps.js?v=f68fd9c7"></script>
+<script src="js/data-maps.js?v=cca70c01"></script>
 <script src="js/data-load.js?v=86670eae"></script>
 <script src="js/presets.js?v=31abe4c7"></script>
 <script src="js/cg-setup.js?v=e20fa149"></script>
@@ -1623,7 +1626,7 @@ API마다 <b>활용신청</b>을 따로 해야 합니다 — 키가 맞아도 �
 <script src="js/ae-geo.js?v=5a2d497a"></script>
 <script src="js/export-dialog.js?v=7c347b4d"></script>
 <script src="js/project-io.js?v=727be0b2"></script>
-<script src="js/wiring.js?v=65eb0333"></script>
+<script src="js/wiring.js?v=2e45568a"></script>
 <script src="js/anim.js?v=782e3a18"></script>
 <script src="js/timeline-plan.js?v=d051c4b7"></script>
 <script src="js/timeline-ui.js?v=8c3c0a46"></script>

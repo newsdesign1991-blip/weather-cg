@@ -141,7 +141,8 @@ test('5km 격자 — 받은 글 판정: 활용신청 안 됨·인증키·빈 응
 
 test('5km 격자 — 연결: 주소(fctGrid)·renderFills 끝에서 그리기·다른 칠은 격자 지움·애니·AE 레이어·추출에서 빠지는 이름표', () => {
   assert.match(read('js/warnings-apply.js'), /fctGrid: API_SITE \+ 'api\/typ01\/cgi-bin\/url\/nph-dfs_shrt_grd\?tmfc=\{FC\}&tmef=\{EF\}&vars=\{VAR\}&authKey=\{KEY\}'/);
-  assert.match(src, /apiUrl\('fctGrid', \{ FC: tm\.tmfc, EF: tm\.tmef, VAR: tm\.vars \}\)/);
+  assert.match(src, /gfFetchOne\(tm\.vars, tm\.tmfc, tm\.tmef\)/, '기온도 격자 받기·다시 받기·캐시는 grid-load 공용');
+  assert.match(read('js/grid-load.js'), /apiUrl\('fctGrid', \{ FC: fc, EF: ef, VAR: vars \}\)/);
   assert.match(read('js/map-render.js'), /renderTaGrid\(\);/);
   for (const f of ['js/bulletin.js', 'js/forecast-panel.js', 'js/wiring.js']) assert.match(read(f), /delete S\.taGrid;/, f);
   assert.match(src, /class: 'brushLayer taGrid'/, '브러쉬처럼 바탕·경계선 추출에선 빠진다');
