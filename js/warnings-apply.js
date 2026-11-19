@@ -18,6 +18,8 @@ const API_URLS = {
   fctMedLand: API_BASE + 'fct_afs_wl.php?reg=&tmfc1={TM1}&tmfc2={TM2}&disp=0&help=1&authKey={KEY}',
   fctMedTa:   API_BASE + 'fct_afs_wc.php?reg=&tmfc1={TM1}&tmfc2={TM2}&disp=0&help=1&authKey={KEY}',
   fctReg:  API_BASE + 'fct_shrt_reg.php?tmfc=0&authKey={KEY}',
+  // 동네예보 단기예보 격자(5km, 149×253) — 기온으로 색칠의 5km 격자(js/temp-load.js). API허브에서 따로 활용신청해야 받힌다
+  fctGrid: API_SITE + 'api/typ01/cgi-bin/url/nph-dfs_shrt_grd?tmfc={FC}&tmef={EF}&vars={VAR}&authKey={KEY}',
 };
 const apiKey = () => ((localStorage.getItem(WRN_KEY_STORE) || '').trim() || DEFAULT_API_KEY);
 

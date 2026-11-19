@@ -36,6 +36,7 @@ function planCtx(S, opt = {}) {
     isTyphoonCompare: () => S.style === 'typhoonCompare',
     fills: () => ((S.fillsByStyle ||= {})[S.style] ||= {}),
     brushStrokes: () => ((S.brushByStyle ||= {})[S.style] ||= []),
+    taGridShown: () => !!(S.taGrid && S.taGrid.v && (S.style === 'sgg' || S.style === 'sido')),   // 기온 5km 격자(js/temp-load.js)
     aeWarningFillDefs: () => opt.warnDefs || [],
     wrnLegendItems: () => opt.legend || [],
     autoLegendItems: () => opt.legend || [],   // 범례 자동 항목(js/data-maps.js — 데이터 지도면 칠한 단계, 아니면 특보 목록)

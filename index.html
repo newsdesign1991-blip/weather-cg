@@ -634,10 +634,13 @@
           <div id="taPickRow" style="display:none">
             <div class="subhead">색칠할 기온 선택</div>
             <div class="bulChoices" id="taPick" role="group" aria-label="기온 고르기"></div>
+            <!-- 5km 격자(11-19) — 켜면 칠할 때 동네예보 격자를 받아 시군 칠 위에 해설 지도처럼 촘촘히 얹는다(선택은 이 컴퓨터에 기억) -->
+            <label class="swtch" title="기상청 5km 격자 예보로 섬·바닷가까지 예보 해설 지도처럼 칠해요. 끄면 시군마다 한 색"><span>5km 격자로 촘촘하게</span><input type="checkbox" id="taGridOn" checked></label>
             <button type="button" class="pri bulPaintPick" id="taPaint" disabled>선택한 기온 칠하기</button>
           </div>
         </div>
         <p class="hint" id="taInfo" style="margin-bottom:0"></p>
+        <div class="btns" id="taGridRow" style="display:none;margin:6px 0 0"><button type="button" id="taGridClear" style="flex:1" title="격자 그림만 빼고 시군 칠은 남겨요">5km 격자 지우기</button></div>
 
         <!-- 기상청 예보 API로 색칠 (성격이 다른 메뉴 — 배경색으로 구분). 잘 안 써서 기본 접힘 —
              제목 줄(#fctFoldHead)을 누르면 펼침/접힘, 펼침 상태는 localStorage 'wcg_fct_api_open'(wire()에서 foldWire로 배선 — 접이식 묶음 공용) -->
@@ -1582,7 +1585,7 @@ API마다 <b>활용신청</b>을 따로 해야 합니다 — 키가 맞아도 �
 <script src="js/brush.js?v=035193cf"></script>
 <script src="js/brush-ui.js?v=6faf3832"></script>
 <script src="js/map-build.js?v=37283ac1"></script>
-<script src="js/map-render.js?v=ff94ab29"></script>
+<script src="js/map-render.js?v=622ac3c8"></script>
 <script src="js/gl-basemap.js?v=52c13008"></script>
 <script src="js/sat-mip.js?v=5450c913"></script>
 <script src="js/vf-legend.js?v=104ed949"></script>
@@ -1597,11 +1600,11 @@ API마다 <b>활용신청</b>을 따로 해야 합니다 — 키가 맞아도 �
 <script src="js/tilt-gl.js?v=23ca46fd"></script>
 <script src="js/pointer-drag.js?v=aa99387f"></script>
 <script src="js/warnings.js?v=3928ea5a"></script>
-<script src="js/warnings-apply.js?v=580d7788"></script>
-<script src="js/bulletin.js?v=b4c14709"></script>
+<script src="js/warnings-apply.js?v=85d8b342"></script>
+<script src="js/bulletin.js?v=9b6926c2"></script>
 <script src="js/bulletin-load.js?v=27d65d87"></script>
-<script src="js/temp-load.js?v=303731b7"></script>
-<script src="js/forecast-panel.js?v=2af6f678"></script>
+<script src="js/temp-load.js?v=d91a4719"></script>
+<script src="js/forecast-panel.js?v=08231beb"></script>
 <script src="js/warnings-load.js?v=053a6224"></script>
 <script src="js/data-maps.js?v=f68fd9c7"></script>
 <script src="js/data-load.js?v=86670eae"></script>
@@ -1616,12 +1619,12 @@ API마다 <b>활용신청</b>을 따로 해야 합니다 — 키가 맞아도 �
 <script src="js/export-image.js?v=17685ce8"></script>
 <script src="js/export-video.js?v=91726eb6"></script>
 <script src="js/export-blobs.js?v=b3196b70"></script>
-<script src="js/ae-export.js?v=e77df7ea"></script>
+<script src="js/ae-export.js?v=cf891cd1"></script>
 <script src="js/ae-geo.js?v=5a2d497a"></script>
 <script src="js/export-dialog.js?v=7c347b4d"></script>
 <script src="js/project-io.js?v=727be0b2"></script>
-<script src="js/wiring.js?v=2266a291"></script>
-<script src="js/anim.js?v=f78a747b"></script>
+<script src="js/wiring.js?v=65eb0333"></script>
+<script src="js/anim.js?v=782e3a18"></script>
 <script src="js/timeline-plan.js?v=d051c4b7"></script>
 <script src="js/timeline-ui.js?v=8c3c0a46"></script>
 <script src="js/timeline-input.js?v=22cf7021"></script>

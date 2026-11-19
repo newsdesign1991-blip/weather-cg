@@ -108,6 +108,7 @@ function paintFct() {
   }
 
   S.fillsByStyle[st] = F;
+  delete S.taGrid;   // 기온 5km 격자(js/temp-load.js)가 덮고 있으면 뺀다
   fctPaintSig[st] = JSON.stringify(F);   // 이 지도의 마지막 칠이 예보였다는 표시(지도 전환 때 다시 칠해도 되는지 판단)
   if (S.style !== st) setStyle(st); else renderFills();
 

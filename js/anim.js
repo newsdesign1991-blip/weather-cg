@@ -482,6 +482,11 @@ function animMapKey(t) {
     const bft = A.tracks.filter((x) => x.kind === 'fill'), ff = bft.length ? Math.min(...bft.map((x) => x.start)) : ANIM_FILL_LEN;
     k.push('b' + clamp01(t / Math.max(ff, ANIM_FILL_LEN)).toFixed(3));
   }
+  // 기온 5km 격자 — renderAnimFrameBody와 같은 식(첫 칠과 같이)
+  if (document.querySelectorAll('image.taGrid').length) {
+    const bft = A.tracks.filter((x) => x.kind === 'fill');
+    k.push('g' + (bft.length ? clamp01((t - Math.min(...bft.map((x) => x.start))) / ANIM_FILL_LEN) : 1).toFixed(3));
+  }
   return k.join(',');
 }
 // t초 시점의 화면. 재생·미리보기·영상 추출이 모두 이걸 쓴다.
@@ -677,6 +682,9 @@ function renderAnimFrameBody(t) {
     }
     // 라이브(드래그 중) 캔버스는 애니메이션 중엔 숨긴다
     for (const im of document.querySelectorAll('.brushLayer.brushLive')) im.style.display = 'none';
+    // 기온 5km 격자(js/temp-load.js) — 시군 칠을 덮는 그림 한 장이라 첫 칠과 같이 들어온다(AE '기온_격자'와 같은 타이밍)
+    const tg = bft.length ? easeOut(clamp01((t - firstFill) / ANIM_FILL_LEN)) : 1;
+    for (const im of document.querySelectorAll('image.taGrid')) im.setAttribute('opacity', tg.toFixed(3));
   }
 
   // 산 색칠 — 지도 칠과 똑같이. 번짐이면 베이스->산색으로 번지고, 블라인드면 그 산색의 슬랫으로 각자 드러난다.

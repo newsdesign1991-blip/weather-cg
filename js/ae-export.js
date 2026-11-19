@@ -48,6 +48,18 @@ async function aeBrushBlob(col, part, opt) {
     aeKeepPart(c, part);
   }, false, opt);
 }
+// 기온 5km 격자(js/temp-load.js) 그림만(투명) — 지도 좌표계 그대로. 시군 칠 위에 얹는다
+async function aeTaGridBlob(part, opt) {
+  return svgBlob((c) => {
+    keepLayers(c, ['L_sea', 'L_map']);
+    c.querySelectorAll('.zoneLine, .sidoLine').forEach((n) => n.remove());
+    c.querySelector('#gMainSoft')?.remove();
+    c.querySelectorAll('#gMain .zone, #gInsets .zone').forEach((z) => { z.setAttribute('fill', 'none'); z.setAttribute('stroke', 'none'); });
+    c.querySelectorAll('#seaT .sea').forEach((p) => { p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'none'); p.removeAttribute('mask'); });
+    c.querySelectorAll('image.brushLayer').forEach((im) => { if (!im.classList.contains('taGrid')) im.remove(); else { im.style.display = ''; im.removeAttribute('opacity'); } });
+    aeKeepPart(c, part);
+  }, false, opt);
+}
 // 시도/시군 경계선만(투명) — 색칠 위에 얹어 항상 보이게(정적)
 async function aeLinesBlob(part, opt) {
   return svgBlob((c) => {
@@ -595,8 +607,19 @@ async function sendToAE() {
       const fixX = rotOn ? { cam: 2 } : null;
       const mvOpt = () => bleedOpt(bl);
       const mvX = () => Object.assign({ cam: 1 }, bl && bl.place ? { place: bl.place } : {});
+      // 기온 5km 격자 — 칠 레이어들 바로 위(브러쉬·경계선 아래) 한 장. 첫 칠과 같이 페이드(화면 anim.js와 같은 타이밍), 칠 트랙이 없으면 처음부터
+      const taFills = tracks.filter((x) => x.kind === 'fill');
+      const taFade = taFills.length ? { start: +Math.min(...taFills.map((x) => +x.start || 0)).toFixed(4), len: ANIM_FILL_LEN, ease: EZ } : null;
+      let taDone = !taGridShown();   // 격자 그림이 지도에 있을 때만(js/temp-load.js — sgg·sido 지도 + S.taGrid)
+      const addTa = async () => {
+        taDone = true;
+        if (!cam) { addImg('기온_격자', await aeTaGridBlob(), taFade); return; }
+        addImg('기온_격자', await aeTaGridBlob('move', mvOpt()), taFade, mvX());
+        if (document.querySelector('image.taGrid:not([data-tagrid="main"])')) addImg('기온_격자_인셋', await aeTaGridBlob('fix'), taFade, fixX);
+      };
       for (const L of plan.slice().reverse()) {
         if (L.gone || L.kind === 'oldText' || L.kind === 'camera' || L.kind === 'vfEnter') continue;   // VF 진입은 spec.vfEnter, 카메라는 spec.camera
+        if (!taDone && L.kind !== 'fill' && !(L.kind === 'static' && L.sub === 'bg')) await addTa();
         const fade = fadeOf(L);
         if (L.kind === 'static') {
           if (L.sub === 'bg') {
@@ -661,6 +684,7 @@ async function sendToAE() {
           specLayers.push({ labelComp: lc, name: '라벨_' + li, fade: fade ? Object.assign({}, fade, { rise: aeSz(26) }) : null });   // rise=아래서 올라오기(타임라인 동일), 트랙 없으면 처음부터
         }
       }
+      if (!taDone) await addTa();   // 칠 위로 다른 레이어가 하나도 없었으면 맨 위에
       gCam = cam;
     }
     // 컴프 길이 — 타임라인 길이 그대로(화면 = AE, MXF와 같은 길이). 길이 밖으로 넘친 내용만 잘리지 않게 그 끝 + 0.6초까지 늘린다.

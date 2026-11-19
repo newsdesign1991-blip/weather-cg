@@ -306,7 +306,10 @@ function wire() {
   $('#bulPaintPick').onclick = () => mapDrop(bulPaintPick, '#bulPaintPick');
   // 기온으로 색칠(js/temp-load.js) — 불러오기는 누른 자리에서 사이드바 물결, 칠하기는 작업창 물결
   $('#taLoad').onclick = (e) => fetchTemp(e);
-  $('#taPaint').onclick = () => mapDrop(taPaintPick, '#taPaint');
+  $('#taPaint').onclick = () => taPaintGo();
+  $('#taGridOn').checked = taGridPref();
+  $('#taGridOn').onchange = (e) => taGridPrefSet(e.target.checked);
+  $('#taGridClear').onclick = () => taGridClear();
   $('#bulPaste').onpaste = bulOnPaste;
   if (bulHasWnd()) {   // 데스크톱(새 판): '단기예보 열기'를 앱 안 창으로 — 뜰 때마다 통보문을 읽어 온다
     const a = $('#bulOpen');
@@ -391,7 +394,7 @@ function wire() {
     if (!customCols.includes(v)) { customCols.push(v); saveCustom(); buildCustom(); }
     setActive(v);
   };
-  $('#clearAll').onclick = () => { if (confirm('칠한 색을 전부 지울까요?')) { pushUndo(); S.fillsByStyle[S.style] = {}; renderFills(); } };
+  $('#clearAll').onclick = () => { if (confirm('칠한 색을 전부 지울까요?')) { pushUndo(); S.fillsByStyle[S.style] = {}; delete S.taGrid; renderFills(); } };
 
 
   $('#addText').onclick = () => {

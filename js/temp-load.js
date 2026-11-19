@@ -1,4 +1,4 @@
-/* [모듈] js/temp-load.js — 기온으로 색칠(11-18): 단기예보 육상(fct_afs_dl)의 도시별 기온을 헬퍼로 받아 내일·모레 아침 최저·낮 최고를 기상청 예보 해설 기온 분포도 색(1℃)으로 시군에 칠한다 */
+/* [모듈] js/temp-load.js — 기온으로 색칠(11-18): 단기예보 육상(fct_afs_dl)의 도시별 기온을 헬퍼로 받아 내일·모레 아침 최저·낮 최고를 기상청 예보 해설 기온 분포도 색(1℃)으로 시군에 칠한다. 5km 격자(11-19): 동네예보 격자(nph-dfs_shrt_grd TMN·TMX)를 받아 시군 칠 위에 해설 지도처럼 그림 한 장(S.taGrid · renderTaGrid) */
 'use strict';
 
 // ===================== 기온 불러오기 =====================
@@ -93,6 +93,91 @@ function taSidoValues(src, sidoIds) {
   return out;
 }
 
+// ── 5km 격자(11-19) ──
+// 사용자(11-19) '해설 지도를 그대로 넣을 순 없나' — 해설 그림은 칸당 230px라 늘리면 뭉개져, 그 그림의 원래 숫자인
+// 동네예보 단기예보 격자(API허브 nph-dfs_shrt_grd, 5km, 149×253, 람베르트 정각원추)를 받아 우리 지도 모양대로 그린다.
+// 섬·바닷가 작은 따뜻한 점까지 해설 지도처럼 나온다. 아침 최저 = TMN(그날 06시), 낮 최고 = TMX(그날 15시).
+// 시군 칠(위 taZoneValues)은 그대로 하고 그 위에 그림 한 장을 얹는다(격자를 지우면 시군 칠이 보인다).
+const TA_GNX = 149, TA_GNY = 253;
+// 기상청 동네예보 격자 변환 상수(지구 반경 6371.00877km, 격자 5km, 표준위도 30·60°, 기준 126°E·38°N = 격자 43·136)
+const TA_LCC = (() => {
+  const D = Math.PI / 180, s1 = 30 * D, s2 = 60 * D, olat = 38 * D, q = Math.PI * 0.25;
+  const re = 6371.00877 / 5;
+  const sn = Math.log(Math.cos(s1) / Math.cos(s2)) / Math.log(Math.tan(q + s2 * 0.5) / Math.tan(q + s1 * 0.5));
+  const sf = (Math.pow(Math.tan(q + s1 * 0.5), sn) * Math.cos(s1)) / sn;
+  const ro = (re * sf) / Math.pow(Math.tan(q + olat * 0.5), sn);
+  return { re, sn, sf, ro, olon: 126 * D, XO: 43, YO: 136 };
+})();
+// 람베르트는 위도만으로 반경(ra), 경도만으로 각(θ)이 정해진다 — 메르카토르 지도 픽셀은 열마다 경도, 줄마다 위도가 같아 따로 구해 둔다
+const taLccRa = (latRad) => (TA_LCC.re * TA_LCC.sf) / Math.pow(Math.tan(Math.PI * 0.25 + latRad * 0.5), TA_LCC.sn);
+const taLccTh = (lonRad) => { let t = lonRad - TA_LCC.olon; if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; return t * TA_LCC.sn; };
+// 경위도(도) → 격자 번호 [x, y](1부터, 소수 — 서울 60·127)
+function taGridXY(lon, lat) {
+  const D = Math.PI / 180, ra = taLccRa(lat * D), th = taLccTh(lon * D);
+  return [ra * Math.sin(th) + TA_LCC.XO, TA_LCC.ro - ra * Math.cos(th) + TA_LCC.YO];
+}
+// 받은 격자 글 → Int8Array(149×253, 남서 → 북동, 한 줄 = 서 → 동) — 값 없음(-99, 바다) = -128. 칸 수가 다르면 null
+function taGridParse(t) {
+  const m = String(t == null ? '' : t).match(/-?\d+(?:\.\d+)?/g);
+  if (!m || m.length !== TA_GNX * TA_GNY) return null;
+  const a = new Int8Array(m.length);
+  for (let i = 0; i < m.length; i++) { const v = +m[i]; a[i] = v <= -90 ? -128 : Math.max(-127, Math.min(127, Math.round(v))); }
+  return a;
+}
+// 작업 파일·되돌리기에 넣는 글(base64, 37,697바이트 → 약 50KB) ↔ Int8Array
+function taGridEnc(a) {
+  let s = '';
+  for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, new Uint8Array(a.buffer, a.byteOffset + i, Math.min(0x8000, a.length - i)));
+  return btoa(s);
+}
+function taGridDec(s) {
+  let b;
+  try { b = atob(String(s || '')); } catch (e) { return null; }
+  if (b.length !== TA_GNX * TA_GNY) return null;
+  const a = new Int8Array(b.length);
+  for (let i = 0; i < b.length; i++) a[i] = (b.charCodeAt(i) << 24) >> 24;
+  return a;
+}
+// 값 마당(Float32, 없음 = NaN) — 바다 칸을 이웃 육지 평균으로 n겹 채운다(해안선 픽셀이 바다 칸에 걸려 비지 않게)
+function taGridField(a, n) {
+  const W = TA_GNX, H = TA_GNY;
+  let f = new Float32Array(a.length);
+  for (let i = 0; i < a.length; i++) f[i] = a[i] === -128 ? NaN : a[i];
+  for (let k = 0; k < (n == null ? 2 : n); k++) {
+    const g = f.slice();
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (f[i] === f[i]) continue;
+      let s = 0, c = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy; if (yy < 0 || yy >= H) continue;
+        for (let dx = -1; dx <= 1; dx++) { const xx = x + dx; if (xx < 0 || xx >= W) continue; const v = f[yy * W + xx]; if (v === v) { s += v; c++; } }
+      }
+      if (c) g[i] = s / c;
+    }
+    f = g;
+  }
+  return f;
+}
+// 격자 번호(1부터, 소수) 자리의 값 — 네 칸 겹선형, 빈 칸은 빼고 나머지로. 넷 다 비면 NaN
+function taGridAt(f, gx, gy) {
+  const x = gx - 1, y = gy - 1, x0 = Math.floor(x), y0 = Math.floor(y), tx = x - x0, ty = y - y0;
+  let s = 0, w = 0;
+  for (let k = 0; k < 4; k++) {
+    const xx = x0 + (k & 1), yy = y0 + (k >> 1);
+    if (xx < 0 || yy < 0 || xx >= TA_GNX || yy >= TA_GNY) continue;
+    const v = f[yy * TA_GNX + xx]; if (v !== v) continue;
+    const ww = ((k & 1) ? tx : 1 - tx) * ((k >> 1) ? ty : 1 - ty);
+    s += v * ww; w += ww;
+  }
+  return w > 1e-6 ? s / w : NaN;
+}
+// 고른 기온(taOptions 한 개) → 격자 요청 { tmfc(발표 YYYYMMDDHH), tmef(발효), vars } — 시군 칠과 같은 발표(fc = TM_FC)
+function taGridTm(fc, it) {
+  const day = String(it.ef).slice(0, 8);
+  return { tmfc: String(fc).slice(0, 10), tmef: day + (it.max ? '15' : '06'), vars: it.max ? 'TMX' : 'TMN' };
+}
+
 // ── 화면 ──
 let taRows = [];       // 가장 최근 발표의 줄
 let taFc = '';         // 그 발표시각
@@ -175,6 +260,16 @@ function taReadText(t) {
   if (st >= 500 || /점검/.test(say)) return { kind: 'server', detail: say };
   return { kind: 'format', detail: say };
 }
+// 받은 격자 글 → { kind:'ok', a(Int8Array), n(값 있는 칸) } · { kind:'none' } · { kind:'apply' }(이 키에 격자 활용신청 안 됨) · 오류(taReadText와 같은 종류)
+function taGridRead(t) {
+  t = String(t == null ? '' : t);
+  if (!t.trim()) return { kind: 'empty' };
+  const a = taGridParse(t);
+  if (a) { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== -128) n++; return n ? { kind: 'ok', a, n } : { kind: 'none' }; }
+  if (/활용\s*신청/.test(t)) return { kind: 'apply' };
+  const r = taReadText(t);
+  return r.kind === 'ok' || r.kind === 'none' || r.kind === 'empty' ? { kind: 'format', detail: '격자 칸 수가 다름' } : r;
+}
 const taYmd = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 const taYmdHm = (d) => taYmd(d) + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
 
@@ -252,12 +347,158 @@ function taPick(i) {
 }
 // 다른 작업을 열 때·기온이 없는 응답을 받았을 때. card=true면 결과 카드도 치우고 진행 중인 불러오기를 버린다
 function taReset(card) {
-  taRows = []; taFc = ''; taPickList = []; taPickIndex = -1;
+  taRows = []; taFc = ''; taPickList = []; taPickIndex = -1; taGridGot = null; taGridSeq++;
   const sel = $('#taPick'); if (sel) sel.textContent = '';
   const row = $('#taPickRow'); if (row) row.style.display = 'none';
   const b = $('#taPaint'); if (b) { b.disabled = true; b.title = ''; }
   const info = $('#taInfo'); if (info) info.textContent = '';
   if (card) { taFetchSeq++; showTaResult(null); }
+}
+
+// ── 5km 격자 받기·칠하기 전 ──
+let taGridGot = null;   // 칠하기 직전에 받은 격자 { it, a, tm } — taPaintPick 이 쓰고 비운다
+let taGridErr = null;   // 받으려다 못 받은 까닭(같은 칠하기 한 번)
+let taGridSeq = 0;      // 받기 차례 번호 — 그사이 다시 누르거나 새로 불러오면 앞 것은 버린다
+const TA_GRID_PREF = 'wcg_ta_grid';   // 이 컴퓨터 선택(켬 기본) — 작업 내용이 아니라 버릇이라 localStorage
+function taGridPref() { try { return localStorage.getItem(TA_GRID_PREF) !== '0'; } catch (e) { return true; } }
+function taGridPrefSet(on) { try { localStorage.setItem(TA_GRID_PREF, on ? '1' : '0'); } catch (e) { /* 저장 못 함 — 이번 실행만 */ } }
+const taGridWanted = () => !!($('#taGridOn') && $('#taGridOn').checked);
+// 못 받은 까닭 한 줄
+function taGridWhy(g) {
+  if (!g) return '';
+  if (g.kind === 'apply') return '이 인증키는 격자 자료 활용신청이 안 돼 있어요(API허브 → 동네예보 격자자료 → 2.1 단기예보)';
+  if (g.kind === 'none') return '이 시각 격자 기온이 아직 없어요';
+  return taResultView(Object.assign({ desktop: WNS_DESKTOP }, g)).title.replace(/^불러오지 못했어요 — /, '');
+}
+// 고른 기온의 격자 받기 → taGridRead 결과(+ tm)
+async function taFetchGrid(it) {
+  const tm = taGridTm(taFc, it);
+  const hp = await pingHelper();
+  if (!hp.up) return { kind: 'helperOff', tm };
+  let r;
+  try { r = await fetch(WNS_HELPER + '/api/kma?u=' + encodeURIComponent(apiUrl('fctGrid', { FC: tm.tmfc, EF: tm.tmef, VAR: tm.vars }))); }
+  catch (e) { return Object.assign(wrnHttpFail(0, e && e.message), { tm }); }
+  if (!r.ok) {
+    let b = ''; try { b = await r.text(); } catch (e) { /* 본문 없음 */ }
+    let f = /활용\s*신청/.test(b) ? { kind: 'apply' } : wrnHttpFail(r.status, b);
+    // 헬퍼는 기상청 오류 본문을 버린다 — 방금 같은 키로 시군 기온을 받았으니 403은 거의 '격자 활용신청 안 됨'
+    if (f.kind === 'key' && f.maybeQuota) f = { kind: 'apply', detail: f.detail };
+    return Object.assign(f, { tm });
+  }
+  let t;
+  try { t = await r.text(); } catch (e) { return { kind: 'net', detail: e && e.message, tm }; }
+  return Object.assign(taGridRead(t), { tm });
+}
+// [선택한 기온 칠하기] — 격자를 켜 두었으면 먼저 받고(작업 중 표시), 받든 못 받든 칠한다(못 받으면 시군 칠만 + 까닭)
+async function taPaintGo() {
+  const it = taPickList[taPickIndex]; if (!it) return 0;
+  taGridGot = null; taGridErr = null;
+  if (!taGridWanted()) return mapDrop(taPaintPick, '#taPaint');
+  const seq = ++taGridSeq, btn = $('#taPaint'), fx = [btn];
+  btn.disabled = true;
+  fxBusy(fx, true, { lines: 1, maxMs: 60000 });
+  status('5km 격자 기온 받는 중…', true);
+  let g;
+  try { g = await taFetchGrid(it); }
+  catch (e) { g = { kind: 'other', detail: e && e.message }; }
+  finally { fxBusy(fx, false); btn.disabled = !taPickList.length; }
+  if (seq !== taGridSeq || taPickList[taPickIndex] !== it) { status(''); return 0; }   // 그사이 새로 불러왔거나 다시 눌렀다
+  if (g.kind === 'ok') taGridGot = { it, a: g.a, tm: g.tm }; else taGridErr = g;
+  return mapDrop(taPaintPick, '#taPaint');
+}
+
+// ── 5km 격자 그리기 ──
+// 우리 지도 좌표(projLL, 메르카토르) 픽셀마다 경위도 → 격자 자리 → 네 칸 겹선형 값 → 해설 색상표 색. 그 공간(본토·각 인셋)의
+// 지도 조각 윤곽을 한 경로로 합쳐 자른다(조각 사이 이음매 없음). 본토 그림 = #L_brush 맨 앞(브러쉬 덧칠 아래, 칠 위),
+// 인셋 = 그 인셋 그룹의 조각들 바로 뒤. class 'brushLayer' 라서 바탕 지도·경계선 추출·AE 색 레이어·블라인드 바탕에선 빠지고
+// '칠' 추출에는 남는다. AE 는 '기온_격자' 레이어(aeTaGridBlob), 애니는 첫 칠과 같이 나타난다(anim.js).
+const TA_GRID_PPU = 2;          // 지도 단위당 픽셀(본토 약 1530×1960). 인셋은 × 인셋 배율
+const TA_GRID_MAXPX = 6e6;      // 한 장 최대 픽셀
+let _taGridSig = '';
+let _taGridRange = null;        // 마지막으로 그린 격자에서 지도 안에 보이는 값 범위 [lo, hi]
+const taGridShown = () => !!(S.taGrid && S.taGrid.v && (S.style === 'sgg' || S.style === 'sido'));
+// 한 공간 그림 → { url, x, y, w, h, n(칠한 픽셀) } 또는 null
+function taGridCanvas(f, box, ppu, clipD) {
+  const [x0, y0, x1, y1] = box;
+  let W = Math.ceil((x1 - x0) * ppu), H = Math.ceil((y1 - y0) * ppu);
+  if (!(W > 0 && H > 0)) return null;
+  if (W * H > TA_GRID_MAXPX) { const k = Math.sqrt(TA_GRID_MAXPX / (W * H)); ppu *= k; W = Math.max(1, Math.ceil((x1 - x0) * ppu)); H = Math.max(1, Math.ceil((y1 - y0) * ppu)); }
+  const { cx0, cy0, scale } = MAP.proj;
+  const sinT = new Float64Array(W), cosT = new Float64Array(W), ra = new Float64Array(H);
+  for (let i = 0; i < W; i++) { const th = taLccTh((x0 + (i + 0.5) / ppu) / scale + cx0); sinT[i] = Math.sin(th); cosT[i] = Math.cos(th); }
+  for (let j = 0; j < H; j++) { const my = cy0 - (y0 + (j + 0.5) / ppu) / scale; ra[j] = taLccRa(2 * Math.atan(Math.exp(my)) - Math.PI / 2); }
+  const pal = TA_KMA.map((h) => hex2rgb(h)), top = TA_KMA.length - 1, { XO, YO, ro } = TA_LCC;
+  const src = document.createElement('canvas'); src.width = W; src.height = H;
+  const sx = src.getContext('2d'), img = sx.createImageData(W, H), d = img.data;
+  const vv = new Int8Array(W * H).fill(-128);   // 픽셀 값(반올림) — 잘라 낸 뒤 보이는 범위를 재려고
+  let n = 0;
+  for (let j = 0; j < H; j++) {
+    const rj = ra[j];
+    for (let i = 0; i < W; i++) {
+      const v = taGridAt(f, rj * sinT[i] + XO, ro - rj * cosT[i] + YO);
+      if (v !== v) continue;
+      const rv = Math.round(v), c = pal[Math.max(0, Math.min(top, rv - TA_KMA_MIN))], p = j * W + i, o = p * 4;
+      d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; vv[p] = Math.max(-127, Math.min(127, rv)); n++;
+    }
+  }
+  if (!n) return null;
+  sx.putImageData(img, 0, 0);
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const ox = out.getContext('2d');
+  ox.setTransform(ppu, 0, 0, ppu, -x0 * ppu, -y0 * ppu);
+  ox.fill(new Path2D(clipD));
+  ox.setTransform(1, 0, 0, 1, 0, 0);
+  ox.globalCompositeOperation = 'source-in';
+  ox.drawImage(src, 0, 0);
+  const al = ox.getImageData(0, 0, W, H).data;
+  let lo = Infinity, hi = -Infinity;
+  for (let p = 0; p < vv.length; p++) { const v = vv[p]; if (v !== -128 && al[p * 4 + 3] > 127) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+  return { url: out.toDataURL('image/png'), x: x0, y: y0, w: W / ppu, h: H / ppu, n, lo, hi };
+}
+// S.taGrid 를 지도에 — renderFills 끝에서 부른다(같은 격자·같은 조각이면 아무것도 안 함). 지우기 단추 보이기도
+function renderTaGrid() {
+  const on = taGridShown(), row = $('#taGridRow');
+  if (row) row.style.display = on ? '' : 'none';
+  const imgs = svg.querySelectorAll('image.taGrid');
+  if (!on) { if (imgs.length) { imgs.forEach((n) => n.remove()); bumpMapContent(); } _taGridSig = ''; return; }
+  const sig = [S.taGrid.id || S.taGrid.v.length, S.style, brushGeomRev].join('|');
+  if (sig === _taGridSig && imgs.length) { if (animT == null) imgs.forEach((n) => n.removeAttribute('opacity')); return; }
+  imgs.forEach((n) => n.remove());
+  _taGridSig = sig; _taGridRange = null;
+  const a = taGridDec(S.taGrid.v); if (!a) return;
+  const f = taGridField(a, 2), by = new Map();
+  for (const z of curZones()) {
+    const k = z.inset || 'main';
+    if (k !== 'main' && !S.insets[k]) continue;
+    const b = by.get(k) || { d: '', box: [Infinity, Infinity, -Infinity, -Infinity] };
+    b.d += z.d;
+    if (z.bbox) { b.box[0] = Math.min(b.box[0], z.bbox[0]); b.box[1] = Math.min(b.box[1], z.bbox[1]); b.box[2] = Math.max(b.box[2], z.bbox[2]); b.box[3] = Math.max(b.box[3], z.bbox[3]); }
+    by.set(k, b);
+  }
+  for (const [k, b] of by) {
+    if (!(b.box[2] > b.box[0])) continue;
+    const pad = 1, box = [b.box[0] - pad, b.box[1] - pad, b.box[2] + pad, b.box[3] + pad];
+    const ppu = k === 'main' ? TA_GRID_PPU : TA_GRID_PPU * Math.max(1, +S.insets[k].s || 1);
+    const r = taGridCanvas(f, box, ppu, b.d); if (!r) continue;
+    if (r.hi >= r.lo) _taGridRange = _taGridRange ? [Math.min(_taGridRange[0], r.lo), Math.max(_taGridRange[1], r.hi)] : [r.lo, r.hi];
+    const im = el('image', { class: 'brushLayer taGrid', 'data-tagrid': k, preserveAspectRatio: 'none', 'pointer-events': 'none', x: r.x, y: r.y, width: r.w, height: r.h, href: r.url });
+    if (animT != null) im.setAttribute('opacity', '0');   // 애니 중에 새로 그렸으면 다음 프레임이 맞춘다
+    if (k === 'main') { const p = $('#L_brush'); if (p) p.insertBefore(im, p.firstChild); }
+    else {
+      const p = $('#insetT-' + k); if (!p) continue;
+      p.insertBefore(im, [...p.children].find((c) => !c.classList.contains('zone')) || null);   // 조각들 바로 뒤(브러쉬·경계선 아래)
+    }
+  }
+  bumpMapContent();
+}
+// [격자 지우기] — 시군 칠만 남긴다
+function taGridClear() {
+  if (!S.taGrid) return;
+  pushUndo();
+  delete S.taGrid;
+  renderFills();
+  $('#taInfo').textContent = '';
+  status('5km 격자를 지웠어요 — 시군 칠만 남았어요', false, 'ok');
 }
 
 // [선택한 기온 칠하기] — 지금 보던 예보 지도(시도군/시도)에, 아니면 시도군 지도에. 칠한 조각 수 반환(못 칠하면 0)
@@ -280,6 +521,12 @@ function taPaintPick() {
   for (const [id, v] of Object.entries(vals)) F[id] = taKmaColor(v);
   S.fillsByStyle[st] = F;
   (S.softZonesByStyle ||= {})[st] = [];   // 기온은 경계가 애매한 표현이 없다(부드러운 경계 대상 없음)
+  // 5km 격자 — 칠하기 직전에 받은 것(taPaintGo)이 이 기온이면 시군 칠 위에 얹고, 아니면 옛 격자를 뺀다
+  const g = taGridGot && taGridGot.it === it ? taGridGot : null;
+  const gErr = !g && taGridWanted() ? taGridErr : null;
+  taGridGot = null; taGridErr = null;
+  if (g) S.taGrid = { v: taGridEnc(g.a), fc: g.tm.tmfc, ef: g.tm.tmef, vars: g.tm.vars, id: `${g.tm.tmfc}-${g.tm.tmef}-${Date.now().toString(36)}` };
+  else delete S.taGrid;
   renderFills();
   // 통보문이 만든 숫자 라벨·산(강수량 칠의 것)은 이제 안 맞는다 — 지운다(손으로 만든 것은 그대로)
   S.labels = S.labels.filter((b) => !b.bul); renderLabels();
@@ -295,10 +542,17 @@ function taPaintPick() {
   const vs = Object.values(vals), lo = Math.min(...vs), hi = Math.max(...vs);
   const out = vs.filter((v) => v < TA_KMA_MIN || v > TA_KMA_MAX).length;
   const parts = [`${Object.keys(F).length}개 ${st === 'sido' ? '시도' : '시군'} 칠함`, `${lo}~${hi}℃`];
-  if (filled) parts.push(`예보 없는 ${filled}곳은 이웃 값`);
-  if (out) parts.push(`색상표 밖 ${out}곳은 끝 색`);
+  if (g) {   // 격자 = 지도 안에 보이는 값 범위(renderFills → renderTaGrid 가 방금 잼)
+    const rg = _taGridRange || [lo, hi];
+    parts.splice(0, 2, `5km 격자로 칠함(시군 ${Object.keys(F).length}개 밑칠)`, `${rg[0]}~${rg[1]}℃`);
+    if (rg[0] < TA_KMA_MIN || rg[1] > TA_KMA_MAX) parts.push('색상표 밖은 끝 색');
+  } else {
+    if (filled) parts.push(`예보 없는 ${filled}곳은 이웃 값`);
+    if (out) parts.push(`색상표 밖 ${out}곳은 끝 색`);
+  }
+  if (gErr) parts.push(`격자 못 받음 — ${taGridWhy(gErr)} · 시군 값만 칠함`);
   $('#taInfo').textContent = `${it.label} · ${parts.join(' · ')}`;
-  status(`기온 색칠 — ${it.label} · ${parts.join(' · ')}`);
+  status(`기온 색칠 — ${it.label} · ${parts.join(' · ')}`, false, gErr ? 'err' : '');
   fxArrive([fxSec('fct'), '#taPaint', $('#taInfo')]);
   return Object.keys(F).length;
 }

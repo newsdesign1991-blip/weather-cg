@@ -620,6 +620,7 @@ function applyBulletin(txt) {
     status('통보문 색칠 실패 — 지역을 못 찾았습니다' + (miss.length ? ` (${miss.join(', ')})` : ''), true); return;
   }
   S.fillsByStyle[st] = F;
+  delete S.taGrid;   // 기온 5km 격자(js/temp-load.js)가 덮고 있으면 뺀다 — 통보문 칠이 보이게
   S.softFill = $('#bulSoft')?.checked ? 1 : 0;   // '부드러운 경계' 체크를 색칠에 반영
   (S.softZonesByStyle ||= {})[st] = [...softZones];   // 이번 통보문에서 '애매한' 구역만 저장(지도 종류별, 선별 블러용)
   renderFills();
