@@ -24,12 +24,12 @@ try {
   cards()[1].click();
   check(JSON.stringify(fills()) === before, '불러오기·선택만으로 지도 변경 금지');
   q('#bulPaste').value = '- (수도권) 서울: 100~200mm';
-  q('#bulPaintPick').click();
+  q('#bulPaintPick').click(); await pause(700);
   check(Object.keys(fills()).length > 0 && Object.keys(fills()).every(k => k.includes('제주')), '선택한 제주 묶음 칠하기(수동 칸 무관)');
   check(q('#bulManual').classList.contains('closed'), '수동 메뉴를 열지 않고 칠하기');
-  cards()[0].click(); q('#bulPaintPick').click();
+  cards()[0].click(); q('#bulPaintPick').click(); await pause(700);
   check(Object.keys(fills()).some(k => k.includes('서울')) && !Object.keys(fills()).some(k => k.includes('제주')), '다른 묶음 선택 후 교체');
-  cards()[2].click(); q('#bulPaintPick').click();
+  cards()[2].click(); q('#bulPaintPick').click(); await pause(700);
   check(S.bulKind === 'snow' && Object.keys(fills()).length > 0, '적설 묶음 칠하기');
   await fetchBulletin();
   check(cards()[2].getAttribute('aria-pressed') === 'true', '적설 기본 선택 유지');
@@ -39,7 +39,7 @@ try {
   check(!cards().length && q('#bulPaintPick').disabled && q('#bulPickRow').style.display === 'none', '자료 없음은 선택·칠하기 비우기');
   source = '* 예상 강수량(13일)\n- (제주도) 제주도: 5~10mm'; await fetchBulletin();
   check(cards().length === 1 && q('#bulPickRow').style.display !== 'none' && !q('#bulPaintPick').disabled, '단일 묶음도 바로 칠하기');
-  q('#bulManualHead').click(); q('#bulPaste').value = '- (수도권) 서울: 5~10mm'; q('#bulApply').click();
+  q('#bulManualHead').click(); q('#bulPaste').value = '- (수도권) 서울: 5~10mm'; q('#bulApply').click(); await pause(700);
   check(Object.keys(fills()).some(k => k.includes('서울')), '수동 붙여넣기 유지');
   q('#bulManualHead').click(); source = body; await fetchBulletin();
   q('#bulPickRow').scrollIntoView({block:'center',behavior:'instant'}); await pause(600);

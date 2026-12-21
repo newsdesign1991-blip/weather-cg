@@ -81,4 +81,19 @@ contextBridge.exposeInMainWorld('wcgDesktop', {
     if (updateCb && updateLast) { const d = updateLast; setTimeout(() => { if (updateCb) { try { updateCb(d); } catch (err) {} } }, 0); }
   },
   onUpdateProgress: (cb) => { updateProgCb = typeof cb === 'function' ? cb : null; },
+  // AI 연결(Codex — desktop/llm-link.js·js/llm-link.js). llmState() → { on, open, busy, last, codex, registered, other }. llmSet(켜기), llmCodex(등록/풀기) → { ok, err? }
+  // onLlmCall(cb) — AI 가 부른 명령 { id, name, args }, 답은 llmReply(id, { ok, text, image?(PNG Uint8Array) }). llmSaveImage(이름, PNG) → { ok, path } (늘 새 이름)
+  llmState: () => ipcRenderer.invoke('wcg:llm-state'),
+  llmSet: (on) => ipcRenderer.invoke('wcg:llm-set', !!on),
+  llmCodex: (on) => ipcRenderer.invoke('wcg:llm-codex', !!on),
+  llmSaveImage: (name, data) => ipcRenderer.invoke('wcg:llm-save-image', String(name || ''), data),
+  llmReply: (id, r) => ipcRenderer.send('wcg:llm-reply', +id, { ok: !!(r && r.ok), text: String((r && r.text) || ''), image: (r && r.image) || null }),
+  onLlmCall: (cb) => {
+    ipcRenderer.removeAllListeners('wcg:llm-call');
+    if (typeof cb === 'function') ipcRenderer.on('wcg:llm-call', (_e, d) => { try { cb(d); } catch (err) {} });
+  },
+  onLlmState: (cb) => {
+    ipcRenderer.removeAllListeners('wcg:llm-state');
+    if (typeof cb === 'function') ipcRenderer.on('wcg:llm-state', (_e, d) => { try { cb(d); } catch (err) {} });
+  },
 });

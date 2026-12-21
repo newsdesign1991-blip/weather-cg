@@ -165,6 +165,8 @@ setTimeout(checkNoticeOnBoot, tourWillOpen ? 1500 : 600);
 setTimeout(checkHelperFreshOnBoot, tourWillOpen ? 2400 : 1300);
 // 앱 업데이트(데스크톱 — js/app-update.js): 설정 메뉴 '업데이트 확인'(데스크톱만 보임) + 메인이 새 판을 알리면 팝업(렌더·다른 팝업 뒤에). 웹판·옛 데스크톱은 아무것도 안 함
 updWire();
+// AI 연결(데스크톱 — js/llm-link.js): 설정 메뉴 'AI 연결' 묶음 + 메인이 건네는 Codex 명령 받기(켜 둔 때만 온다)
+llmWire();
 
 // 1.5초마다 + 창 닫을 때 자동 저장 (바뀐 게 있을 때만 쓴다)
 setInterval(() => { if (!brushStroke) saveWork(); if (typeof tlCheckRows === 'function') tlCheckRows(); }, 1500);   // 브러쉬 드래그 중엔 건너뛴다(손 떼면 저장). 타임라인은 행 구성만 확인(가속 미리보기는 건드리지 않음)

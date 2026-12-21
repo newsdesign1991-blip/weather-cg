@@ -529,6 +529,32 @@ function buildMenu() {
 
 // preload가 동기로 물어본다 — 페이지 스크립트가 시작하기 전에 헬퍼 주소가 정해져 있어야 함
 // app = 앱 버전(desktop/package.json version — 설치판은 빌드 때 그 값), packaged = 설치판인가. 설정 메뉴 맨 아래 줄에 보인다(js/export-video.js)
+// ---------- AI 연결(Codex) — desktop/llm-link.js ----------
+// 켜져 있는 이 앱에 Codex 가 명령을 보낸다. 기본 꺼짐 — 설정(렌치) 메뉴 'AI 연결'에서 켠다(js/llm-link.js). 명령 목록 = desktop/llm-tools.js.
+// 점검 모드는 임시 사용자 폴더만 쓰고 사용자 Codex 설정(~/.codex)을 건드리지 않는다(시험용 자리는 WCG_TEST_CODEX_HOME 으로만).
+const { createLlmLink, EXE: LLM_EXE } = require('./llm-link');
+const LLM_SRC = path.join(DESK_REAL, 'helper', LLM_EXE);
+let llm = null;
+function startLlm() {
+  if (llm) return;
+  llm = createLlmLink({
+    dir: path.join(app.getPath('userData'), 'llm'), exeSrc: LLM_SRC, version: app.getVersion(),
+    buildExe: app.isPackaged ? null : () => require('../tools/build-llm-bridge.cjs').buildLlmBridge({ out: LLM_SRC }),   // 개발판 — 아직 안 구웠으면 그때 굽는다
+    codexHome: TEST_MODE || INSTALL_TEST ? (process.env.WCG_TEST_CODEX_HOME || '') : (process.env.CODEX_HOME || path.join(app.getPath('home'), '.codex')),
+    imagesDir: TEST_MODE ? path.join(app.getPath('userData'), 'llm-images') : path.join(app.getPath('pictures'), '날씨 CG'),
+    log: (m) => console.log('[llm] ' + m),
+    send: (id, name, args) => { if (!win || win.isDestroyed() || win.webContents.isLoading()) return false; win.webContents.send('wcg:llm-call', { id, name, args }); return true; },
+    changed: (s) => { if (win && !win.isDestroyed()) win.webContents.send('wcg:llm-state', s); },
+  });
+  llm.start().catch((e) => console.log('[llm]', e && e.message));
+}
+const llmOk = (e) => !!llm && privateKeyCallerOk(e, win);
+ipcMain.handle('wcg:llm-state', (e) => (llmOk(e) ? llm.state() : null));
+ipcMain.handle('wcg:llm-set', (e, on) => (llmOk(e) ? llm.setOn(on === true) : null));
+ipcMain.handle('wcg:llm-codex', (e, on) => (llmOk(e) ? (on === true ? llm.register() : llm.unregister()) : { ok: false, err: 'denied' }));
+ipcMain.handle('wcg:llm-save-image', (e, name, data) => (llmOk(e) ? llm.saveImage(String(name || ''), data) : { ok: false, err: 'denied' }));
+ipcMain.on('wcg:llm-reply', (e, id, r) => { if (llmOk(e)) llm.reply(id, r); });
+
 ipcMain.on('wcg:helper', (e) => { e.returnValue = { url: helperUrl, kind: helperKind, ver: HELPER_VER, app: app.getVersion(), packaged: app.isPackaged }; });
 // 별도 입력 없는 공공데이터포털 기본 키. 일반 자동 점검에서는 실제 키를 전달하지 않는다.
 ipcMain.on('wcg:data-key', (e) => {
@@ -563,7 +589,7 @@ if (!TEST_MODE && !app.requestSingleInstanceLock()) {
     watchSavedPaths(session.defaultSession);   // 렌더 결과 '폴더 열기' — 저장한 경로 기록(위)
     // 점검 모드: 도구 경로를 한 줄로 알린다(설치판 점검기 tools/check-installed.cjs 가 asar 밖 ffmpeg·폰트 자리를 본다 — 경로만, 키 없음)
     if (TEST_MODE) console.log('[wcg-paths] ' + JSON.stringify({ packaged: app.isPackaged, version: app.getVersion(), variant: APP_VARIANT, appDir: APP_DIR, ffmpeg: FFMPEG, fonts: FONT_DIRS[0], updateUi: exists(UPDATE_UI_EXE) ? UPDATE_UI_EXE : null }));
-    if (TEST_MODE) { createWindow(); startUpdater(); return; }   // 점검 모드: 헬퍼 없이 화면만(업데이트는 시험 폴더 WCG_UPDATE_DIR 이 있을 때만)
+    if (TEST_MODE) { createWindow(); startUpdater(); startLlm(); return; }   // 점검 모드: 헬퍼 없이 화면만(업데이트는 시험 폴더 WCG_UPDATE_DIR 이 있을 때만)
     if (!(await startEmbeddedHelper()) && !INSTALL_TEST) {   // 내장 실패 → 웹판과 같은 Python 헬퍼를 켜서 쓴다(설치 시험판은 안 켬 — 사용자 헬퍼·폴더를 건드리지 않게)
       helperUrl = `http://127.0.0.1:${EXT_PORT}`; helperKind = 'external';
       ensureExternalHelper().then((st) => console.log('[WNS helper]', st));
@@ -571,10 +597,12 @@ if (!TEST_MODE && !app.requestSingleInstanceLock()) {
     console.log('[WNS helper]', helperKind, helperUrl, 'ffmpeg=', FFMPEG);
     createWindow();
     startUpdater();
+    startLlm();
   });
   app.on('window-all-closed', () => { app.quit(); });
   app.on('will-quit', () => {
     try { updater && updater.stop(); } catch (e) {}
+    try { llm && llm.close(); } catch (e) {}
     try { wns && wns.close(); } catch (e) {}
     try { dataFetcher && dataFetcher.close(); } catch (e) {}
     stopOwnExternalHelper();

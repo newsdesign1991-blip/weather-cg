@@ -363,7 +363,8 @@ function dataLegendItems(st) {
 function autoLegendItems() {
   const g = gfLegendItems();   // 격자 예보 비·눈·강수량 등(js/grid-load.js) — 칠한 단계
   if (g) return g;
-  return curStyle().data ? dataLegendItems(S.style) : wrnLegendItems();
+  if (curStyle().data) return dataLegendItems(S.style);
+  return S.style === 'warn' || S.style === 'warnsea' ? wrnLegendItems() : [];   // 특보 범례는 특보 지도에서만(12-21) — 전엔 특보를 본 뒤 시군 지도로 바꿔 강수·기온을 칠하면 '폭염 경보' 범례가 남았다
 }
 // 칠한 곳 수 — 단계 색별(대문자 색 → 수)
 function dataFillCounts(st) {

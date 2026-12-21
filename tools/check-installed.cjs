@@ -93,6 +93,10 @@ async function main() {
   }
   if (!out.updateUi.unpacked) fail('asar 밖 업데이트 진행 창(WeatherCG-Update.exe)이 없음');
   else if (!out.updateUi.check || !out.updateUi.check.ok) fail('업데이트 진행 창 점검 실패: ' + JSON.stringify(out.updateUi.check));
+  // AI 연결 다리(12-21) — asar 밖에 있고 MCP 인사에 답하는지
+  const { checkBridge, LLM_EXE } = require('./build-llm-bridge.cjs'), llmExe = path.join(unp, LLM_EXE);
+  out.llmBridge = fs.existsSync(llmExe) ? checkBridge(llmExe) : { ok: false };
+  if (!out.llmBridge.ok) fail('asar 밖 AI 연결 다리(' + LLM_EXE + ')가 없거나 답하지 않음');
   // Electron 파일 — 공식 zip 의 chrome_100/200_percent.pak 이 있고, 빌드 때 섞여 들어온 로그(debug.log 등)가 없는지.
   // 앱을 켜며 생긴 로그(app.asar 보다 새것)는 담긴 것이 아니라 알림만(점검을 두 번 돌려도 같은 답)
   const { ELECTRON_PAKS } = require('./build-installer.cjs');

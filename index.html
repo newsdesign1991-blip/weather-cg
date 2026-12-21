@@ -125,7 +125,7 @@
 <link rel="stylesheet" href="css/start-tour.css?v=87e8f3ff">
 <link rel="stylesheet" href="css/cg-setup.css?v=22304ba4">
 <link rel="stylesheet" href="css/export-dialog.css?v=580f4b9c">
-<link rel="stylesheet" href="css/menus-windows.css?v=8a0837a4">
+<link rel="stylesheet" href="css/menus-windows.css?v=0e6546d0">
 <link rel="stylesheet" href="css/timeline.css?v=2c679cec">
 <link rel="stylesheet" href="css/dialogs.css?v=87d12efe">
 <link rel="stylesheet" href="css/panel-misc.css?v=27942128">
@@ -1109,6 +1109,11 @@
           <div class="subhead">앱 업데이트 <span>사내 공유 폴더에서 새 판 받기</span></div>
           <div class="updBox" id="updBox"></div>
         </div>
+        <!-- AI 연결(Codex) — 켜고 끄기·Codex 에 등록·지금 상태. 안은 js/llm-link.js llmMenuHTML 이 그린다(데스크톱만 보임) -->
+        <div class="cfgGroup" id="cfgLlmGroup" hidden>
+          <div class="subhead">AI 연결 <span>Codex에게 말로 시키기</span></div>
+          <div class="llmBox" id="llmBox"></div>
+        </div>
         <div class="cfgGroup" id="cfgPresetGroup" hidden>
           <div class="subhead">배치 <span>기본 배치 지정 · 배포용 굽기</span></div>
           <div class="btns"><button id="slotBtn" title="구운 배치 파일을 꽂아 개인 배치·완전 기본 배치로 지정합니다">배치 지정하기</button></div>
@@ -1586,7 +1591,7 @@ API마다 <b>활용신청</b>을 따로 해야 합니다 — 키가 맞아도 �
 <script src="js/core.js?v=f3516663"></script>
 <script src="js/brush.js?v=035193cf"></script>
 <script src="js/brush-ui.js?v=6faf3832"></script>
-<script src="js/map-build.js?v=37283ac1"></script>
+<script src="js/map-build.js?v=074a9e1b"></script>
 <script src="js/map-render.js?v=622ac3c8"></script>
 <script src="js/gl-basemap.js?v=52c13008"></script>
 <script src="js/sat-mip.js?v=5450c913"></script>
@@ -1609,7 +1614,7 @@ API마다 <b>활용신청</b>을 따로 해야 합니다 — 키가 맞아도 �
 <script src="js/grid-load.js?v=2674f6eb"></script>
 <script src="js/forecast-panel.js?v=08231beb"></script>
 <script src="js/warnings-load.js?v=053a6224"></script>
-<script src="js/data-maps.js?v=cca70c01"></script>
+<script src="js/data-maps.js?v=e3d9c416"></script>
 <script src="js/data-load.js?v=86670eae"></script>
 <script src="js/presets.js?v=31abe4c7"></script>
 <script src="js/cg-setup.js?v=e20fa149"></script>
@@ -1634,4 +1639,5 @@ API마다 <b>활용신청</b>을 따로 해야 합니다 — 키가 맞아도 �
 <script src="js/floating-panels.js?v=0d3b169b"></script>
 <script src="js/tour.js?v=28902cc6"></script>
 <script src="js/app-update.js?v=4292fe2b"></script>
-<script src="js/boot.js?v=0317a932"></script>
+<script src="js/llm-link.js?v=040e6cfc"></script>
+<script src="js/boot.js?v=f99057b5"></script>

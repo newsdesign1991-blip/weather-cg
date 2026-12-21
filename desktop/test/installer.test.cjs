@@ -60,7 +60,7 @@ test('담는 파일 고르기 — 지금 저장소: 앱이 부르는 파일은 �
   const less = picked.filter((p) => p !== 'vendor/maplibre-gl/maplibre-gl.js' && p !== 'FontNew/SUITE-Bold.otf');
   assert.deepEqual(B.missingRefs(tracked, less, read), ['FontNew/SUITE-Bold.otf', 'vendor/maplibre-gl/maplibre-gl.js']);
   // 꼭 있어야 하는 것 중 Git 안 파일은 고른 것에 있다(나머지 — package.json·비공개 키·ffmpeg·SUITE 사본·업데이트 진행 창(빌드가 desktop/update-ui 로 구움) — 은 빌드가 더한다)
-  const added = new Set(['package.json', 'desktop/helper/ffmpeg.exe', 'desktop/helper/WeatherCG-Update.exe', ...B.PRIVATE_FILES.map((f) => 'desktop/private/' + f), ...B.SUITE_FONTS.map((f) => 'desktop/helper/fonts/' + f)]);
+  const added = new Set(['package.json', 'desktop/helper/ffmpeg.exe', 'desktop/helper/WeatherCG-Update.exe', 'desktop/helper/WeatherCG-LLM.exe', ...B.PRIVATE_FILES.map((f) => 'desktop/private/' + f), ...B.SUITE_FONTS.map((f) => 'desktop/helper/fonts/' + f)]);
   assert.deepEqual(B.REQUIRED.filter((r) => !added.has(r) && !picked.includes(r)), []);
   for (const f of B.SUITE_FONTS) assert.ok(tracked.includes('FontNew/' + f), f);
 });
@@ -135,7 +135,7 @@ test('main.js·preload — 앱 버전·설치판 여부를 웹앱에, 점검 모
   const line = mainJs.split('\n').find((l) => l.includes("'[wcg-paths] '"));
   assert.ok(line && /^\s*if \(TEST_MODE\) console\.log\(/.test(line), '점검 모드에서만');
   assert.doesNotMatch(line, /readDataPortalKey|readMapboxToken|dataPortalKey|mapbox/i);
-  assert.ok(mainJs.indexOf("'[wcg-paths] '") < mainJs.indexOf('if (TEST_MODE) { createWindow(); startUpdater(); return; }'));
+  assert.ok(mainJs.indexOf("'[wcg-paths] '") < mainJs.indexOf('if (TEST_MODE) { createWindow(); startUpdater(); startLlm(); return; }'));
 });
 
 test('asarList — asar 머리(pickle + JSON)를 읽어 파일·asar 밖 표시', () => {

@@ -1,7 +1,7 @@
 # 날씨 CG 메이커 — 모듈 지도 (먼저 읽을 것)
 
 이 앱은 2026-10-08부터 **기능별 파일로 나뉘어 있다.** `index.html`은 뼈대(head·마크업·데이터 스크립트)와 태그뿐이고,
-로직은 `js/*.js`(52개), 스타일은 `css/*.css`(16개)에 있다. 나눌 때 기존 코드는 한 줄도 바꾸지 않았다(아래 '분할 이력' — 분할 때 34·11개, 뒤에 통보문 불러오기 `bulletin-load.js`, 기온으로 색칠 `temp-load.js`, 격자 예보로 칠하기 `grid-load.js`, 이미지로 추출 팝업 `export-dialog`, AE식 타임라인 `timeline-plan.js`·`timeline-input.js`, 작업 중 효과 `busy-fx` 한 쌍, 틸트 WebGL 렌더러 `tilt-gl.js`, 미해군(JTWC) 자동 불러오기 `typhoon-jtwc.js`, 날짜 고르기 `date-picker` 한 쌍, 드롭다운 `dropdown` 한 쌍, 데이터 지도 `data-maps`·`data-load`·`css/data-maps.css`, 가벼운 지도(WebGL · 시험) `gl-basemap.js`, AE로 보내기 'GEOlayers 지도로' `ae-geo.js`, 앱 업데이트 `app-update.js`를 더했다).
+로직은 `js/*.js`(53개), 스타일은 `css/*.css`(16개)에 있다. 나눌 때 기존 코드는 한 줄도 바꾸지 않았다(아래 '분할 이력' — 분할 때 34·11개, 뒤에 통보문 불러오기 `bulletin-load.js`, 기온으로 색칠 `temp-load.js`, 격자 예보로 칠하기 `grid-load.js`, 이미지로 추출 팝업 `export-dialog`, AE식 타임라인 `timeline-plan.js`·`timeline-input.js`, 작업 중 효과 `busy-fx` 한 쌍, 틸트 WebGL 렌더러 `tilt-gl.js`, 미해군(JTWC) 자동 불러오기 `typhoon-jtwc.js`, 날짜 고르기 `date-picker` 한 쌍, 드롭다운 `dropdown` 한 쌍, 데이터 지도 `data-maps`·`data-load`·`css/data-maps.css`, 가벼운 지도(WebGL · 시험) `gl-basemap.js`, AE로 보내기 'GEOlayers 지도로' `ae-geo.js`, 앱 업데이트 `app-update.js`를 더했다).
 
 - Claude·GPT 등 AI 공용 안내는 [`AGENTS.md`](AGENTS.md). 이 문서는 그 자세한 판이다.
 - 함수 찾기: `grep -nE "^(async )?function 이름\b|^(const|let) 이름\b" js/*.js`
@@ -13,8 +13,8 @@
 
 ```
 index.html          뼈대: head 인라인(웹판 막기·서비스워커 등록·모듈 로드 실패 가드·배치 슬롯·글꼴 주입) + <link css/…> 16개
-                    + 마크업 + 테마 + 데이터 스크립트 13개 + <script src="js/…"> 48개(맨 끝)
-js/                 앱 로직 48개 — 아래 표 순서가 곧 로드 순서
+                    + 마크업 + 테마 + 데이터 스크립트 13개 + <script src="js/…"> 53개(맨 끝)
+js/                 앱 로직 53개 — 아래 표 순서가 곧 로드 순서
 css/                스타일 16개 — 아래 표 순서가 곧 덮어쓰기 우선순위
 *.js (루트)          데이터 스크립트(지도·글꼴·이미지·배치 — window.X = … 꼴, 앱 로직 아님)
 FontNew/            글꼴 파일(css/base.css의 @font-face가 ../FontNew/ 로 가리킴)
@@ -122,7 +122,8 @@ desktop/            데스크톱 앱(Electron 껍데기 + 내장 헬퍼 wns/) �
 | 49 | `js/floating-panels.js` | 670 | 떼어낸 창, 패널 크기, 레이아웃, **제목줄 메뉴(추출·프로젝트·설정(렌치))**, 시작 화면 | `popOut` `dockSec` `loadLayout` `setupMenus` `setupStartScreen` `showStartScreen` |
 | 50 | `js/tour.js` | 200 | 둘러보기(온보딩 투어) | `tourOpen` `tourGo` `wireTour` |
 | 51 | `js/app-update.js` | 396 | **앱 업데이트**(데스크톱, 10-12 — 10장 '앱 업데이트'): **설정(렌치) 메뉴 '앱 업데이트' 묶음**(`#cfgUpdGroup`>`#updBox` — 안은 `updMenuHTML`(순수 함수, 글자는 다 이스케이프): 지금 판·상태 알약(최신이에요·새 판 있어요·업데이트 폴더에 못 닿아요·개발판·점검 모드), 새 판이면 그 판의 바뀐 점과 [업데이트하기], 확인 시각·[다시 확인](`#updCheck`), 업데이트 내역(최근 판부터·지금 판/새 판 표시·길면 묶음 안 스크롤), 이전 판으로 되돌리기(업데이트 폴더에 설치 파일이 남은 낮은 판만 [이 판으로 설치] → 확인 팝업 `updRollbackAsk` → 같은 받기 길 `{ rollback: true }`). 버튼은 묶음 하나에 위임(`updMenuClick`), 메뉴를 열 때 `updMenuOpened`(setupMenus — 깜빡임 유지·1분 넘은 확인이면 다시). **렌치 깜빡임**(`updBadge` — 새 판이면 `#helperBtn.updNew` 빨간 숨쉬기 + 빨간 점·툴팁 `data-upd-tip`, 메뉴 열기·나중에·옛 본 판 기록과 무관하게 유지, 최신/업데이트 없음이면 해제. 되돌린 판의 자동 팝업 억제는 별도 유지). '새 업데이트가 있습니다' 토스 팝업(판·지금 판·크기·올린 날 알약, 바뀐 점, [나중에]·[지금 설치] — 렌더·이미지 추출·AE 보내는 중이거나 다른 토스 팝업이 떠 있으면 끝난 뒤 `updTryShow`), [나중에]·닫기 = `updateLater`(이번 실행 동안 그 판은 저절로 다시 안 뜸 — 메뉴에선 언제든), [지금 설치]·[업데이트하기]·[되돌리기] = 닫기 전 묻기 `closeAsk` 그대로(`updAskSave`) → 받기 진행 막대·[취소] → 결과(성공 = 곧 앱이 꺼짐, 실패 = 같은 팝업에 까닭 `updErrText` + [다시 확인] `updCheckNow`). 배선 `updWire`(boot.js) | `updWire` `updShow` `updFetch` `updCheckNow` `updMenuOpened` `updMenuHTML` `updMenuClick` `updRollbackAsk` `updBadge` `updInstall` `updAskSave` `updResultView` `updErrText` |
-| 52 | `js/boot.js` | 119 | 파일 끌어다 놓아 열기 + **앱 부팅 순서**(build·wire·loadLayout·renderAll, 이어 열기, 자동 저장 타이머) — **반드시 마지막** | `setupDropOpen` + 부팅 문장, `work` `freshOpen` `pendingStart` |
+| 52 | `js/llm-link.js` | 439 | **AI 연결**(Codex — 데스크톱, 12-21 — 10장 'AI 연결'): AI가 부른 명령을 앱 기능으로 실행, 지역 이름·색 알아듣기, 설정(렌치) 메뉴 'AI 연결' 묶음(`#cfgLlmGroup`>`#llmBox`) | `LLM_CMDS`(명령 → 실행) `LLM_READ` `llmRun`(하나씩·되돌리기 한 칸·바쁘면 거절) `llmResolve`(이름 → 구역) `llmColor` `llmZones` `llmStatus` `llmMenuHTML` `llmWire` |
+| 53 | `js/boot.js` | 119 | 파일 끌어다 놓아 열기 + **앱 부팅 순서**(build·wire·loadLayout·renderAll, 이어 열기, 자동 저장 타이머) — **반드시 마지막** | `setupDropOpen` + 부팅 문장, `work` `freshOpen` `pendingStart` |
 
 경계 조정(2026-10-08, 코드 무변경 — 이어 붙인 텍스트는 그대로): 처음 분할의 `cg-setup.js` 뒤쪽(팝업 닫힘 애니메이션·토스 카드 모달)을
 `notices.js` 앞에 붙여 `modals-notices.js`로, `export-video.js`의 `ALL_LAYERS`부터 끝을 `export-blobs.js`로, `forecast-panel.js`의
@@ -314,6 +315,8 @@ boot.js 최상위 const `work freshOpen pendingStart tourWillOpen defaultsChange
 | `node tools/build-installer.cjs [--ref=HEAD] [--dist=…] [--ffmpeg=…] [--private=…] [--electron-zip=…] [--stage-only] [--installtest [--version=x.y.z]] [--nsis-only]` | **설치 파일 굽기**(10장 '설치판 만들기') → `desktop\dist\WeatherCG-Setup-<판>.exe`(10-13부터 겉 = 우리 설치 창, 안에 NSIS — 10장 '설치 창', `--nsis-only` = 예전처럼 NSIS 만). 요청받을 때만. `--installtest` = 이름만 다른 설치 시험판(설치판이 깔린 PC에서 설치·제거·업데이트 시험), `--version` = 시험판만 판 바꾸기(업데이트 시험의 '새 판') |
 | `node tools/check-installed.cjs <설치 폴더 또는 out\win-unpacked> [--shot=<png>] [--json=<파일>]` | **설치판 점검**(담긴 것·asar 밖 ffmpeg·키 있음·Electron pak 둘·담긴 로그 없음·내장 헬퍼·점검 모드로 실제 부팅) — `"ok": true`여야 |
 | `node tools/publish-update.cjs [--setup=…] [--dir=…] --note="…"… [--notes-file=…] [--keep=5] [--force] [--dry-run]` | **앱 업데이트 올리기**(10장 '앱 업데이트') — 설치 파일 + `latest.json`(내역 `history` 쌓기)을 업데이트 폴더(기본 `R:\[F]_Util\WNS\Ver`)에, 설치 파일은 이번 판 + 낮은 판 최근 4개(되돌리기용). 사용자 상시 승인(2026-10-12): 버전업 설치판은 검사 통과 후 게시·원격 확인까지 마무리. `--force`·판 내리기는 별도 승인 |
+| `node --test desktop/test/llm-link.test.cjs tests/llm-link.test.cjs` | **AI 연결**(12-21): Codex 설정에 우리 묶음만 넣고 빼기, 파이프(토큰·하나씩·끄기), 이미지 새 이름, 다리 exe 왕복 / 명령 이름 짝, 지역 이름·색 알아듣기, 되돌리기 한 칸, 메뉴 글 |
+| `node desktop/test/llm-flow-check.cjs [--net] [--shots=폴더] [--hold=초]` | AI 연결 끝까지 — 점검 앱을 띄워 켜고, 임시 Codex 설정에 등록하고, 그 다리로 명령을 부린다(약 15초). `--net` = 기상청 자료까지(약 20초), `--hold` = 켜 두고 진짜 `codex exec -c mcp_servers.weathercg.command=…` 로 불러 보기. 사용자 앱·`~/.codex` 는 안 건드림 |
 | `node --test desktop/test/updater.test.cjs desktop/test/publish-update.test.cjs tests/app-update.test.cjs` | **앱 업데이트**(10-12): 메인(`desktop/updater.js` — 판 비교·이름 꼴·latest.json 검사(내역 항목 하나하나·거둬들인 새 판 빼기·30판)·공유 폴더 없음/느림 시간 제한·매달린 읽기 안 쌓기·복사 중 크기/sha256·취소·실행 직전 다시 확인·실행 인자·'나중에'(설치는 안 막음)·확인 하나만·켜짐 조건·점검 모드는 공유 폴더 안 읽음·되돌릴 수 있는 판(파일 남음·크기)·되돌리기 설치(빠진 판·높은 판·없는 파일·sha 다름 거절)·배선), 올리기 도구(임시 폴더 — 거절·설치 파일 정리(5개·판 내리기)·내역 쌓기·1차 latest.json 이어받기·크기 한도·올린 것을 앱이 받아 실행 직전까지(새 판·되돌리기)), 웹앱(vm — 팝업·나중에·렌더 뒤·밀려나면 다시·저장 묻기·진행·실패·취소·메뉴 그림(상태별)·렌치 깜빡임(본 판·되돌린 판에도 유지)·메뉴 [업데이트하기]·되돌리기 확인·실패·시험·마크업). `WCG_BOOT_CHECK=1`이면 `app-update.boot-eval.js`: 개발판 + 시험 폴더(`WCG_UPDATE_DIR`·`WCG_UPDATE_DRYRUN` — 새 판 9.9.9 + 옛 판 0.0.1)로 실제 앱 팝업·렌치 깜빡임·나중에·메뉴(새 판·내역·되돌릴 판, 열어도 깜빡임 유지)·[업데이트하기] 받기 100%·되돌리기 확인·받기 100%·확인값 다르면 빨간 실패 |
 | `node desktop/test/update-e2e-check.cjs --a=<…1.0.1-installtest.exe> --b=<…1.0.2-installtest.exe> --work=<임시 폴더> [--shot=<폴더>]` | **업데이트 끝에서 끝**(사람이·AI가 손으로 — 설치 시험판 둘이 필요, 판은 파일 이름에서): A 조용히 설치 → A·B 를 시험 폴더에 올리기(내역 둘) → A(점검 모드 + CDP) 팝업·렌치 깜빡임·메뉴 → [지금 설치] → **진행 창이 뜨고** A 꺼짐 → 진행 창이 단계(닫기·확인·설치·새 판 실행)를 끝까지 가서 같은 자리에 B 를 깔고 직접 켬(판·`--updated`·부모 = 진행 창·한 번만 켜짐·창 기록·캡처 `<shot>\ui-A`) → B(점검 모드) 메뉴 [이 판으로 설치](A 판) → 확인 → 진행 창 → 같은 자리에 A 가 깔려 다시 켜짐(캡처 `ui-B`) → 되돌린 A 에서 '나중에' 뒤 메뉴 [업데이트하기](시험) → 제거(폴더까지) → 정리. 사용자 '날씨 CG' 프로세스는 앞뒤 같은지 본다. 설치는 A 사본으로(올리기 EBUSY 방지). `--per-machine [--decline-first]` = '모든 사용자'(관리자 확인) 길 — 사람이 [예]를 눌러 줄 때만 |
 | `node --test desktop/test/update-ui.test.cjs` | **업데이트 진행 창**(10-13): 앱 쪽(`desktop/updater.js` — 창 인자·창 프로그램 찾기·임시 폴더로 복사해 띄우기·떴다는 알림 기다림·실패(던짐·오류·곧바로 끝·시간 초과 → 그 창을 PID 로 끔·못 끔 = 설치 안 함)·없거나 실패하면 조용한 설치 1.5초·진행 창이면 0.6초·DRYRUN 은 창 없음·임시 폴더 정리), 창 프로그램 글자(단계·`/S --updated`·`--force-run` 없음·도는 중 못 닫음·앱 환경 변수 안 넘김·관리자 안내·XAML 이름), 빌드(csc 인자·설치판 필수·원본은 안 담음)·배선, csc 가 있으면 **실제로 굽고 `--check`**(XAML·글꼴 3) |
@@ -440,6 +443,16 @@ boot.js 최상위 const `work freshOpen pendingStart tourWillOpen defaultsChange
   - 점검: `node desktop/test/ndt-install-check.cjs --a=<…-installtest.exe> --b=<…-installtest.exe> --work=<임시>` — 새 설치·실행(자료 자리)·같은 자리 업데이트·제거(자료 남음)·
     다시 설치(자료 그대로)·공백/한글 `/D=` 자리 업데이트(예전 자료 자리). 시험 전 자리가 있으면 멈추고, 만든 것만 정리.
 
+- **AI 연결(Codex)**(2026-12-21 사용자 요청 — 'LLM에게 명령해도 이 앱에 접근을 못함' → '코덱스에서 되게 하면 됨'). Codex 가 MCP(표준 입출력)로 켜져 있는 앱을 움직인다.
+  - **길**: Codex → `<userData>\llm\WeatherCG-LLM.exe`(다리) → 이름 있는 파이프(`link.json` 의 이름·토큰) → `desktop/llm-link.js`(메인) → IPC `wcg:llm-call`/`wcg:llm-reply` → `js/llm-link.js` `LLM_CMDS`.
+  - **다리를 따로 둔 까닭**: 앱 exe 를 다리로 쓰면 Codex 가 켜 둔 동안 앱 업데이트가 막힌다(진행 창이 같은 exe 가 다 꺼지길 기다림). 팀 PC 엔 Node 가 없고 PowerShell 은 막혀 있다.
+    그래서 윈도에 든 .NET Framework 컴파일러로 구운 작은 exe(`desktop/llm-bridge/Bridge.cs` ← `node tools/build-llm-bridge.cjs`, C# 5 문법). `desktop/helper/`는 Git 밖 — 설치판은 build-installer 가, 개발판은 처음 등록할 때 굽는다.
+  - **지키는 약속**: 기본 꺼짐(설정(렌치) → 'AI 연결'), 켜 둔 때만 파이프를 열고 이름·토큰은 켤 때마다 새것 · 목록(`desktop/llm-tools.js`)에 있는 이름만 · 한 번에 하나 · 작업을 바꾸는 명령은 되돌리기 한 칸 ·
+    파일은 사진 폴더 '날씨 CG'에 **새 이름으로만**(덮어쓰기·지우기 명령 없음) · 시작 화면에 직전 작업이 있으면 이어서 할지 사용자에게 묻게 한다.
+  - **Codex 등록**: `~/.codex/config.toml` 에 `[mcp_servers.weathercg]` 한 묶음만 넣고 뺀다. 고치기 전 `config.toml.weathercg-bak`, 다른 줄이 달라지면 쓰지 않는다(`othersSame`). 켜진 Codex 는 껐다 켜야 안다.
+    앱 쪽 스위치·앱을 껐다 켜는 것은 Codex 를 다시 안 켜도 된다(다리가 부를 때마다 `link.json` 을 새로 읽는다).
+  - **명령 더하기**: `desktop/llm-tools.js`(이름·설명·인자) + `js/llm-link.js` `LLM_CMDS` + 읽기만 하면 `LLM_READ` — `tests/llm-link.test.cjs` 가 짝을 본다. 앱 함수는 사람이 누를 때 부르는 것을 그대로 부르고, 실패는 사람 말로 던진다.
+  - 아직 없음: 태풍, 영상 렌더, AE 보내기, 라벨.
 - **앱 업데이트**(2026-10-12 사용자 요청 — '업데이트될 때마다 R:\[F]_Util\WNS\Ver 에 올려 주고, 새 설치 파일이 나오면 앱에서 감지해 팝업, 설치 누르면 자동으로 새로 설치'.
   같은 날 2차 요청 — '업데이트가 있으면 렌치를 깜빡이고, 드롭다운의 배치·설정 옮기기는 빼고 업데이트 내역·몇 판인지·업데이트하기 버튼, 그 밑에 과거 판으로 교체(최신 판에 예상 못 한 오류가 있을 수 있어서)'):
   - **올리기 — 사용자 상시 승인(2026-10-12)**: 버전업 설치판은 별도 재승인 없이 지정 폴더 게시까지 마무리한다. 일반 코드 수정마다 임의로 판을 올리지 않으며, `--force`·판 내리기·사용자 앱 실제 설치/재시작은 별도 요청이 필요하다. 판을 올려(`desktop/package.json` version) 커밋 → 필수 전체 검사·부팅 검사 → `node tools/build-installer.cjs` → `node tools/check-installed.cjs …\out\win-unpacked` →

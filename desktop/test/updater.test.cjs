@@ -339,8 +339,8 @@ test('배선 — main.js IPC 넷 다 메인 창 주 프레임만, 끌 때 닫기
   assert.match(mainJs, /notify: \(info\) => \{ if \(win && !win\.isDestroyed\(\)\) win\.webContents\.send\('wcg:update', info\); \}/);
   assert.match(mainJs, /current: app\.getVersion\(\), variant: APP_VARIANT, packaged: app\.isPackaged, testMode: TEST_MODE/);
   assert.match(mainJs, /tempRoot: LAYOUT\.kind === 'ndt' \? LAYOUT\.cache : app\.getPath\('temp'\)/);   // 예전 자리는 임시 폴더, NDT 자리는 NDT\cache(10-26 — app-paths.test)
-  assert.match(mainJs, /if \(TEST_MODE\) \{ createWindow\(\); startUpdater\(\); return; \}/);
-  assert.match(mainJs, /createWindow\(\);\n\s*startUpdater\(\);\n\s*\}\);/);
+  assert.match(mainJs, /if \(TEST_MODE\) \{ createWindow\(\); startUpdater\(\); startLlm\(\); return; \}/);
+  assert.match(mainJs, /createWindow\(\);\n\s*startUpdater\(\);\n\s*startLlm\(\);\n\s*\}\);/);
   assert.match(mainJs, /try \{ updater && updater\.stop\(\); \} catch/);
   assert.match(mainJs, /win\.webContents\.on\('did-finish-load', \(\) => \{ const p = updater && updater\.pending\(\); if \(p && win && !win\.isDestroyed\(\)\) win\.webContents\.send\('wcg:update', p\); \}\);/, '화면이 다시 뜨면 다시 건넴');
   // 설치 시험판: 빈 포트 헬퍼·대체 헬퍼 없음·따로 폴더

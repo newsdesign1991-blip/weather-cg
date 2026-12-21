@@ -95,6 +95,8 @@ const REQUIRED = [
   ...PRIVATE_FILES.map((f) => 'desktop/private/' + f),
   'desktop/helper/ffmpeg.exe',
   ...SUITE_FONTS.map((f) => 'desktop/helper/fonts/' + f),
+  'desktop/llm-link.js', 'desktop/llm-tools.js',
+  'desktop/helper/WeatherCG-LLM.exe',      // AI 연결 다리(12-21 — tools/build-llm-bridge.cjs 가 커밋의 desktop/llm-bridge 로 굽는다)
   'desktop/helper/WeatherCG-Update.exe',   // 업데이트 진행 창(10-13 — tools/build-update-ui.cjs 가 커밋의 desktop/update-ui 로 굽는다)
 ];
 
@@ -367,6 +369,11 @@ async function main() {
   const uiBuilt = buildUpdateUi({ src: path.join(srcDir, 'desktop', 'update-ui'), out: path.join(appDir, 'desktop', 'helper', UI_EXE), icon: path.join(srcDir, 'icon.ico') });
   if (!uiBuilt.ok) die('업데이트 진행 창을 굽지 못했습니다: ' + uiBuilt.log);
   log(`업데이트 진행 창 ${UI_EXE} ${mb(uiBuilt.bytes)}MB (sha256 ${uiBuilt.sha256.slice(0, 12)}… · 점검 XAML ${uiBuilt.check.xaml}·글꼴 ${uiBuilt.check.fonts})`);
+  // AI 연결 다리(12-21): Codex 가 켜는 작은 exe — 앱이 사용자 데이터 폴더로 복사해 쓴다(desktop/llm-link.js). 구운 뒤 initialize 를 한 번 주고받아 본다
+  const { buildLlmBridge, LLM_EXE } = require('./build-llm-bridge.cjs');
+  const llmBuilt = buildLlmBridge({ src: path.join(srcDir, 'desktop', 'llm-bridge'), out: path.join(appDir, 'desktop', 'helper', LLM_EXE) });
+  if (!llmBuilt.ok) die('AI 연결 다리를 굽지 못했습니다: ' + llmBuilt.log);
+  log(`AI 연결 다리 ${LLM_EXE} ${Math.round(llmBuilt.bytes / 1024)}KB (sha256 ${llmBuilt.sha256.slice(0, 12)}…)`);
   fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({
     name: N.name, productName: N.productName, version, private: true,
     description: 'SBS 날씨 CG 메이커', author: 'SBS', main: 'desktop/main.js',
@@ -467,6 +474,7 @@ async function main() {
     setup: exeName, setupBytes: fs.statSync(setup).size, setupSha256: sha256(setup),
     files: { asar: inAsar.length, unpacked: unpacked.length }, privateKeys: PRIVATE_FILES.length,
     updateUi: { file: 'desktop/helper/' + UI_EXE, bytes: uiBuilt.bytes, sha256: uiBuilt.sha256 },
+    llmBridge: { file: 'desktop/helper/' + LLM_EXE, bytes: llmBuilt.bytes, sha256: llmBuilt.sha256 },
     // 설치 파일(setup*) = 겉 설치 프로그램(우리 설치 창), nsis = 그 안에 품은 electron-builder NSIS 설치 파일(준비 폴더 out\nsis\ 에 남음)
     setupUi: setupUi ? { guid: setupUi.info.guid, inner: setupUi.info.inner, appFiles: setupUi.info.appFiles } : null, nsis: nsisInfo,
   };

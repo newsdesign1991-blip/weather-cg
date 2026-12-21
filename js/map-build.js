@@ -349,6 +349,7 @@ function setStyle(name) {
   if (applyVfDefaults()) { syncPanelFromState(); renderAll(); }   // 배치 적용 뒤에도 VF면 기본크기 강제(배포 프리셋의 옛 라벨/산 크기 덮어쓰기)
   renderSea();
   renderLabels();   // 같은 배치 그룹 안에서도 자료 라벨이 바뀐다(생활기상 ↔ 농도 ↔ 예보). 이전 DOM을 남기지 않는다.
+  renderVfBar();   // 범례도 같다(12-21 — 특보·미세먼지 범례가 시군 기온 지도에 남았다). VF면 제목 바 높이까지, 끝에서 renderLegend 를 부른다
   status(cardLabelOf(name));   // 카드 이름(+ 칠하는 구분)
   // 읽어둔 예보가 있으면 새 지도 단위에 맞춰 다시 칠한다.
   // (시도군 <-> 시도는 칠하는 단위가 달라서 그대로 두면 새 지도가 텅 빈다)
