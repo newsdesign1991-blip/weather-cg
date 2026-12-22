@@ -141,7 +141,7 @@ function llmStatus() {
   const out = {
     screen: '작업 중', cg: RES[S.res].label, size: RES[S.res].size.join('x'), map: S.style, map_name: cardLabelOf(S.style), texts: llmTexts(),
     painted: [...by].sort((a, b) => b[1].length - a[1].length).slice(0, 20).map(([color, names]) => ({ color, count: names.length, regions: llmCut(names, 12) })),
-    labels: labelList().filter((b) => !b.off).length, can_undo: undoStack.length, can_redo: redoStack.length,
+    labels: labelList().filter((b) => !b.off).slice(0, 40).map(llmLabelInfo), can_undo: undoStack.length, can_redo: redoStack.length,
   };
   if (taGridShown()) out.grid = `5km 격자 그림이 칠 위에 보이는 중(${(GF_KINDS[taGridKind(S.taGrid)] || {}).name || ''})`;
   if ((S.style === 'warn' || S.style === 'warnsea') && wrnRows.length) out.warnings = llmWarnList();
@@ -164,6 +164,92 @@ function llmHistory(fn, len, steps, verb) {
   if (!n) throw new Error('더 할 것이 없어요.');
   return { [verb]: n, can_undo: undoStack.length, can_redo: redoStack.length, map: cardLabelOf(S.style), texts: llmTexts() };
 }
+
+// ===================== 칠한 지역 → 이름 라벨(12-22) =====================
+// 서울 지도는 구, 나머지는 시도로 묶는다(구역 이름이 곧 시도면 묶음 없음)
+const llmBigOf = (z) => z.gu || (z.sido && z.sido !== z.zone ? z.sido : '');
+// 칠한 구역 → 라벨 하나씩 [{ name, ids, color }]. 구(시도)를 통째로 거의 한 색으로 칠했으면 그 이름 하나 + 색이 다른 곳만 따로, 일부만 칠했으면 구역마다
+function llmLabelGroups(zones, F) {
+  const big = new Map(), out = [], one = (z) => out.push({ name: z.zone, ids: [z.id], color: F[z.id].toUpperCase() });
+  for (const z of new Map(zones.map((x) => [x.id, x])).values()) { const k = llmBigOf(z) || '\n' + z.id; if (!big.has(k)) big.set(k, []); big.get(k).push(z); }
+  for (const [k, zs] of big) {
+    const on = zs.filter((z) => F[z.id]); if (!on.length) continue;
+    const m = llmMainColor(on.map((z) => z.id), F);
+    if (zs.length > 1 && on.length === zs.length && m.ids.length >= zs.length * 0.6) { out.push({ name: k, ids: m.ids, color: m.color }); on.filter((z) => !m.ids.includes(z.id)).forEach(one); } else on.forEach(one);
+  }
+  return out;
+}
+// 그중 가장 많이 칠한 색 → { color, ids }
+function llmMainColor(ids, F) {
+  const by = new Map(); for (const id of ids) { const c = String(F[id]).toUpperCase(); if (!by.has(c)) by.set(c, []); by.get(c).push(id); }
+  const [color, list] = [...by].sort((a, b) => b[1].length - a[1].length)[0];
+  return { color, ids: list };
+}
+// 라벨 글자색 — 연한 칠 위는 같은 계열의 아주 짙은 색, 진한 칠 위는 흰색
+function llmInk(col) {
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), li = (h) => { const [r, g, b] = rgb(h); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+  if (li(col) < 0.6) return '#FFFFFF';
+  const r = RAMPS.find((x) => x.cols.some((c) => c.toUpperCase() === col.toUpperCase())), deep = r && r.cols[7];
+  return deep && li(deep) < 0.25 ? deep : '#' + rgb(col).map((v) => Math.round(v * 0.22).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+// 구역들의 실제 모양을 점으로 — [[x, y, 넓이]] (화면 좌표). 본토에 있으면 본토 조각만, 섬 상자에만 있으면 그 조각
+function llmZonePts(ids) {
+  const inv = svg.getScreenCTM().inverse(), out = [];
+  for (const id of ids) {
+    const all = zoneEls.get(id) || [], use = all.some((v) => !v.inset) ? all.filter((v) => !v.inset) : all;
+    for (const { el: e } of use) {
+      const b = e.getBBox(); if (!b.width || !b.height) continue;
+      const m = inv.multiply(e.getScreenCTM()), k = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1, n = Math.max(3, Math.min(20, Math.ceil(Math.max(b.width, b.height) * k / 12)));
+      const w = b.width * b.height * k * k / (n * n), p = svg.createSVGPoint();
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        p.x = b.x + (i + 0.5) * b.width / n; p.y = b.y + (j + 0.5) * b.height / n;
+        if (e.isPointInFill && !e.isPointInFill(p)) continue;
+        const q = p.matrixTransform(m); out.push([q.x, q.y, w]);
+      }
+    }
+  }
+  return out;
+}
+// 라벨 자리 고르기(순수 함수). list = [{ pts, w, h, leader }], hard = 비켜야 할 상자(제목·범례·있던 라벨), busy = 라벨을 안 다는 다른 칠의 점 → 각 { x, y, ax, ay }(ax·ay = 구역 안의 한 점).
+// 상자 라벨은 자기 칠에 조금 걸쳐 어느 곳인지 보이게, 지시선 라벨은 칠 밖에. 다른 라벨·제목과 안 겹치고, 남의 칠은 덜 가리게
+function llmPlace(list, hard, busy, W, H) {
+  const box = (x, y, v, g) => ({ x0: x - v.w / 2 - g, y0: y - v.h / 2 - g, x1: x + v.w / 2 + g, y1: y + v.h / 2 + g });
+  const over = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  const sumIn = (pts, r) => { let s = 0; for (const p of pts) if (p[0] > r.x0 && p[0] < r.x1 && p[1] > r.y0 && p[1] < r.y1) s += p[2]; return s; };
+  const cuts = (ax, ay, bx, by, r) => { for (let i = 1; i < 12; i++) { const x = ax + (bx - ax) * i / 12, y = ay + (by - ay) * i / 12; if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return true; } return false; };
+  const cross = (a, b, c, d) => { const s = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0; };
+  const L = list.map((v) => {
+    let sx = 0, sy = 0, s = 0; for (const [x, y, w] of v.pts) { sx += x * w; sy += y * w; s += w; }
+    const cx = sx / s, cy = sy / s; let a = v.pts[0], d = Infinity; for (const p of v.pts) { const q = Math.hypot(p[0] - cx, p[1] - cy); if (q < d) { d = q; a = p; } }
+    const xs = v.pts.map((p) => p[0]), ys = v.pts.map((p) => p[1]);
+    return { ...v, area: s, cx, cy, ax: a[0], ay: a[1], b: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }, at: null };
+  });
+  const order = L.map((_, i) => i).sort((i, j) => L[i].area - L[j].area);
+  for (let pass = 0; pass < 3; pass++) for (const i of order) {
+    const v = L[i], A = v.w * v.h, ex = v.leader ? v.w / 2 + 170 : v.w / 2, ey = v.leader ? v.h / 2 + 150 : v.h / 2, M = 16, step = Math.max(8, Math.min(v.w, v.h) / 5);
+    const reach = { x0: v.b.x0 - ex - v.w / 2, y0: v.b.y0 - ey - v.h / 2, x1: v.b.x1 + ex + v.w / 2, y1: v.b.y1 + ey + v.h / 2 };
+    const near = L.filter((o) => o !== v).map((o) => o.pts).concat([busy]).flatMap((ps) => ps.filter((p) => p[0] > reach.x0 && p[0] < reach.x1 && p[1] > reach.y0 && p[1] < reach.y1));
+    const rest = L.filter((o) => o !== v && o.at), walls = hard.concat(rest.map((o) => box(o.at.x, o.at.y, o, 0)));
+    const lim = (x, a, b) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, x))), want = Math.min(0.22, 0.45 * v.area / A);
+    let best = null;
+    for (let y0 = v.b.y0 - ey; y0 <= v.b.y1 + ey; y0 += step) for (let x0 = v.b.x0 - ex; x0 <= v.b.x1 + ex; x0 += step) {
+      const x = lim(x0, v.w / 2 + M, W - v.w / 2 - M), y = lim(y0, v.h / 2 + M, H - v.h / 2 - M), r = box(x, y, v, 0), rg = box(x, y, v, 7);
+      let c = 0; for (const w of walls) { const o = over(rg, w); if (o) c += 40 + 40 * o / A; }
+      if (best && c >= best.c) continue;
+      const own = sumIn(v.pts, r), far = Math.hypot(x - v.cx, y - v.cy) / 200;
+      c += 5 * sumIn(near, r) / A + (v.leader ? 6 * own / v.area + 1.2 * far : 2.2 * own / v.area + 6 * Math.max(0, want - own / A) / want + 0.5 * far);
+      if (v.leader) c += 2.5 * Math.max(0, 1 - Math.hypot(Math.max(r.x0 - v.ax, 0, v.ax - r.x1), Math.max(r.y0 - v.ay, 0, v.ay - r.y1)) / 60);   // 선이 보일 만큼 띄운다
+      if (v.leader) for (const w of walls) if (cuts(v.ax, v.ay, x, y, w)) c += 6;
+      if (v.leader) for (const o of rest) if (o.leader && cross([v.ax, v.ay], [x, y], [o.ax, o.ay], [o.at.x, o.at.y])) c += 4;
+      for (const o of rest) if (o.leader && cuts(o.ax, o.ay, o.at.x, o.at.y, rg)) c += 6;
+      if (!best || c < best.c) best = { c, x, y };
+    }
+    v.at = best;
+  }
+  return L.map((v) => ({ x: Math.round(v.at.x), y: Math.round(v.at.y), ax: Math.round(v.ax), ay: Math.round(v.ay) }));
+}
+const llmLabelInfo = (b) => ({ id: b.id, text: b.txt, ...(b.title ? { title: b.title } : {}), x: b.x, y: b.y, color: b.fill });
+function llmNeedLabels() { llmNeedScene(); if (isTyphoon()) throw new Error('태풍 지도의 라벨은 아직 앱에서 직접 해야 해요.'); }
 
 // ===================== 명령 =====================
 const LLM_READ = new Set(['get_status', 'view_screen', 'load_bulletin', 'load_forecast', 'find_regions']);   // 작업을 안 바꾸는 것
@@ -273,8 +359,9 @@ const LLM_CMDS = {
       if (!slots[a.pick]) throw new Error(slots.length ? `pick 은 0~${slots.length - 1} 이에요.` : '이 자료는 고를 때가 없어요.');
       if (K.st === 'life') lifeSetSlot(slots[a.pick].v); else dfcSetPick(null, slots[a.pick].v);
     }
+    if (a.labels != null && !!info().labels !== (a.labels === true)) dataSetLabels(K.st, a.labels === true);   // 앱의 '수치 라벨' 스위치와 같은 일
     const c = llmCard(LLM_AIR_CARD[K.st]) || {};
-    return { ...(moved ? { map_changed: moved } : {}), result: c.title, basis: c.meta, notes: c.lines, ...(slots.length ? { choices: slots.map((s, n) => ({ n, label: s.label })) } : {}), texts: llmTexts() };
+    return { ...(moved ? { map_changed: moved } : {}), result: c.title, basis: c.meta, notes: c.lines, number_labels: S.labels.filter((b) => b.data === K.st && !b.off).length, ...(slots.length ? { choices: slots.map((s, n) => ({ n, label: s.label })) } : {}), texts: llmTexts() };
   },
 
   find_regions(a) {
@@ -318,6 +405,70 @@ const LLM_CMDS = {
     } finally { activeColor = keep; }
     renderFills(); if (sea.size) renderSea(); renderLegend(); refreshPanel();
     return { done, ...(bad.length ? { not_painted: bad } : {}), ...(taGridShown() ? { warning: '5km 격자 그림이 칠 위에 덮여 있어 안 보일 수 있어요. 격자를 숨기려면 hide_grid: true 로 다시 부르세요.' } : {}) };
+  },
+
+  label_regions(a) {
+    llmNeedLabels();
+    const F = fills(), zones = llmZones().filter((z) => !z.sea), zoneOf = new Map(zones.map((z) => [z.id, z])), skip = []; let list = [];
+    if (Array.isArray(a.items) && a.items.length) {
+      for (const it of a.items) {
+        const r = llmResolve(it.region, zones, []), on = (r.ids || []).filter((id) => F[id]);
+        if (!r.ids) { skip.push(r.many ? { asked: it.region, why: '여러 곳이에요 — 하나를 골라 다시', candidates: r.many } : { asked: it.region, why: '이 지도에 없는 이름이에요 — find_regions 로 찾아보세요' }); continue; }
+        if (!on.length) { skip.push({ asked: it.region, why: '칠하지 않은 곳이에요 — paint_regions 로 먼저 칠하세요' }); continue; }
+        const nm = r.ids.length === 1 ? zoneOf.get(r.ids[0]).zone : / 전체$/.test(r.name) ? r.name.replace(/ 전체$/, '') : String(it.region).trim();
+        list.push({ name: nm, ids: on, color: llmMainColor(on, F).color, text: it.text == null || it.text === '' ? '' : String(it.text) });
+      }
+    } else list = llmLabelGroups(zones, F);
+    if (!list.length) throw new Error(skip.length ? '라벨을 달지 않았어요. ' + JSON.stringify(skip) : '칠한 지역이 없어요. paint_regions 로 먼저 칠하세요.');
+    if (list.length > 40) throw new Error(`칠한 곳이 ${list.length}군데라 라벨이 너무 많아요(40개까지). items 로 라벨을 달 지역만 골라 주세요. 예: ${llmCut(list.map((g) => g.name), 12).join(', ')}`);
+    pushUndo();
+    const size = a.size == null ? (list.length <= 12 ? 40 : list.length <= 25 ? 32 : 26) : Math.max(12, Math.min(120, Math.round(+a.size) || 40)), kept = [], added = [];
+    for (const g of list) {
+      // 지역 이름은 라벨의 글(내용을 따로 주면 윗줄 이름 + 아랫줄 내용). 같은 이름 라벨이 있으면 새로 만들지 않고 색·내용만 맞춘다
+      const old = S.labels.find((b) => !b.off && [b.title, b.txt].some((t) => String(t || '').trim() === g.name));
+      const look = { fill: g.color, txtCol: llmInk(g.color), ...(g.text ? { title: g.name, txt: g.text } : {}) };
+      if (old) { if (g.text && old.txt !== g.text) delete old.runs; Object.assign(old, look, a.size == null ? {} : { size }); kept.push(old); continue; }
+      const b = newLabel({ txt: g.name, size, x: 960, y: 540, ...look }); S.labels.push(b); added.push({ b, g });
+    }
+    renderLabels();
+    if (added.length) {
+      const isNew = new Set(added.map((v) => v.b.id)), hard = [];
+      for (const t of S.texts || []) if (!t.off && String(t.txt || '').trim()) { const r = itemRect('text', t.id); if (r) hard.push(r); }
+      for (const b of S.labels) if (!b.off && !isNew.has(b.id)) { const r = itemRect('label', b.id); if (r) hard.push(r); }
+      const lg = svg.querySelector('#L_legend g[data-kind="legend"]'); if (lg) { const r = zoneRectRoot(lg); if (r.x1 > r.x0) hard.push(r); }
+      const items = added.map(({ b, g }) => {
+        const r = itemRect('label', b.id), pts = llmZonePts(g.ids), w = r.x1 - r.x0, h = r.y1 - r.y0, area = pts.reduce((s, p) => s + p[2], 0);
+        return { pts: pts.length ? pts : [[960, 540, 1]], w, h, leader: a.leader == null ? area < w * h * 0.5 : a.leader === true };   // 라벨보다 훨씬 작은 구역(동)은 지시선으로
+      });
+      const mine = new Set(added.flatMap((v) => v.g.ids)), busy = llmZonePts(Object.keys(F).filter((id) => F[id] && zoneOf.has(id) && !mine.has(id)));
+      llmPlace(items, hard, busy, 1920, 1080).forEach((p, i) => { const { b } = added[i]; b.x = p.x; b.y = p.y; if (items[i].leader) { b.style = 'leader'; b.ax = p.ax; b.ay = p.ay; } });
+      renderLabels();
+    }
+    refreshPanel(); renderSel();
+    return { added: added.map((v) => llmLabelInfo(v.b)), ...(kept.length ? { already: kept.map(llmLabelInfo) } : {}), ...(skip.length ? { not_labeled: skip } : {}), next: 'view_screen 으로 보고, 가리거나 어색한 라벨은 edit_labels 로 옮기세요.' };
+  },
+  edit_labels(a) {
+    llmNeedLabels();
+    const jobs = [], have = () => JSON.stringify(llmCut(S.labels.filter((b) => !b.off).map((b) => `${b.id}=${b.title ? b.title + ' ' : ''}${b.txt}`), 40));
+    for (const it of Array.isArray(a.items) ? a.items : []) {
+      const q = String(it.label == null ? '' : it.label).trim(), byId = S.labels.find((b) => b.id === q), hit = byId ? [byId] : S.labels.filter((b) => !b.off && q && [b.title, b.txt].some((t) => String(t || '').trim() === q));
+      if (hit.length !== 1) throw new Error(`${hit.length ? '같은 글자의 라벨이 여러 개예요 — id 로 주세요' : '없는 라벨이에요'}: ${q}. 지금 라벨: ${have()}. 아무것도 바꾸지 않았어요.`);
+      const c = {};
+      for (const [k, to] of [['color', 'fill'], ['text_color', 'txtCol']]) if (it[k] != null) { c[to] = llmColor(it[k]); if (!c[to]) throw new Error(`색을 알 수 없어요: ${it[k]}. 아무것도 바꾸지 않았어요.`); }
+      if (c.fill && !c.txtCol) c.txtCol = llmInk(c.fill);
+      if (it.text != null) c.txt = String(it.text); if (it.title != null) c.title = String(it.title);
+      if (it.size != null) c.size = Math.max(12, Math.min(120, Math.round(+it.size) || 40));
+      for (const [k, m] of [['x', 1920], ['y', 1080]]) if (it[k] != null && Number.isFinite(+it[k])) c[k] = Math.max(0, Math.min(m, Math.round(+it[k])));
+      if (it.remove !== true && !Object.keys(c).length) throw new Error('바꿀 것을 하나는 주세요(text, title, x, y, color, text_color, size, remove): ' + q);
+      jobs.push([hit[0], c, it.remove === true]);
+    }
+    if (!jobs.length) throw new Error('고칠 라벨을 주세요. 지금 라벨: ' + have());
+    pushUndo();
+    const gone = new Set();
+    for (const [b, c, rm] of jobs) { if (rm) { gone.add(b.id); continue; } if (c.txt != null && c.txt !== b.txt) delete b.runs; Object.assign(b, c); }
+    if (gone.size) { S.labels = S.labels.filter((b) => !gone.has(b.id)); sel = sel.filter((s) => s.kind !== 'label' || !gone.has(s.id)); }
+    renderLabels(); refreshPanel(); renderSel();
+    return { changed: jobs.length - gone.size, ...(gone.size ? { removed: gone.size } : {}), labels: S.labels.filter((b) => !b.off).slice(0, 40).map(llmLabelInfo) };
   },
 
   set_texts(a) {

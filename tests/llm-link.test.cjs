@@ -22,7 +22,7 @@ function app(more) {
     startScreenOn: () => false, closeBusyWhat: () => '', painting: false, brushStroke: null, animPlaying: false, animT: null, updateUndoBtns: () => log.push('btns'),
     TA_DATE_RE: /^(오늘|내일|모레|\d+일)/, AUTO_TITLE_RE: /강수량|기온|적설/, AUTO_UNIT_RE: /^단위/, pushUndo: () => undoStack.push({ n: undoStack.length }), renderTexts: () => log.push('texts'), refreshPanel: () => {}, log, ...more,
   };
-  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, llmZones, llmTextOf };', c);
+  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, llmZones, llmTextOf, llmLabelGroups, llmInk, llmPlace };', c);
   return c;
 }
 const Z = (id, sido, zone, gu) => ({ id, sido, zone, ...(gu ? { gu } : {}) });
@@ -75,6 +75,29 @@ test('글자 바꾸기 — 모양으로 줄을 찾고, 고친 뒤에도 기본 �
   assert.equal(c.api.llmTextOf('title').id, 't2'); assert.equal(c.api.llmTextOf('unit').id, 't3');
   assert.equal(c.api.LLM_CMDS.set_texts({ title: '시험' }).changed, 0); assert.equal(c.undoStack.length, 1, '그대로면 되돌리기 칸을 안 쌓는다');
   assert.throws(() => c.api.LLM_CMDS.set_texts({ texts: [{ id: 'no', text: '' }] }), /없는 글자 id/); assert.throws(() => c.api.LLM_CMDS.set_texts({}), /하나는/);
+});
+
+test('칠한 지역 라벨 — 통째로 칠한 구는 하나, 일부면 동마다, 색이 다른 동은 따로, 시군 지도는 시도로', () => {
+  const { api } = app(), D = [Z('a1', '서울', '역삼동', '강남구'), Z('a2', '서울', '논현동', '강남구'), Z('a3', '서울', '신사동', '강남구'), Z('b1', '서울', '한남동', '용산구'), Z('b2', '서울', '이촌동', '용산구')];
+  const g = (zs, F) => api.llmLabelGroups(zs, F).map((x) => `${x.name}:${x.ids.join('+')}:${x.color}`).join(' ');
+  assert.equal(g(D, { a1: '#6be07a', a2: '#6BE07A', a3: '#6BE07A', b1: '#FA2E1E' }), '강남구:a1+a2+a3:#6BE07A 한남동:b1:#FA2E1E');
+  assert.equal(g(D, { a1: '#6BE07A', a2: '#6BE07A', a3: '#000000' }), '강남구:a1+a2:#6BE07A 신사동:a3:#000000'); assert.equal(g(D, { b1: '#6BE07A', b2: '#000000' }), '한남동:b1:#6BE07A 이촌동:b2:#000000', '반반이면 동마다');
+  assert.equal(g(SGG, { '강원/고성군': '#111111', '강원/강릉시': '#111111', '광주/광주': '#222222', '경남/남해군': '#333333' }), '강원:강원/고성군+강원/강릉시:#111111 남해군:경남/남해군:#333333 광주:광주/광주:#222222'); assert.equal(g(SGG, {}), '');
+});
+
+test('라벨 글자색 — 연한 칠은 같은 계열 짙은 색, 진한 칠은 흰색(어제 만든 CG와 같게)', () => {
+  const { api } = app({ RAMPS: [{ cols: ['#E2F9E4', '#A9EFB0', '#6BE07A', '#2ECC4A', '#00E81E', '#12A62B', '#0B7220', '#064515'] }, { cols: ['#FFF7DE', '#FCE4B3', '#FFDD73', '#FFCE00', '#FFC800', '#FBA800', '#F57C00', '#B35400'] }] });
+  assert.deepEqual(['#A9EFB0', '#6BE07A', '#12A62B', '#0B7220', '#064515', '#FA2E1E'].map(api.llmInk), ['#064515', '#064515', '#FFFFFF', '#FFFFFF', '#FFFFFF', '#FFFFFF']);
+  assert.equal(api.llmInk('#FFCE00'), '#382D00', '계열 끝 색이 덜 짙으면 그 색을 어둡게');
+});
+
+test('라벨 자리 — 서로·제목과 안 겹치고 화면 안, 상자는 자기 칠에 걸치고, 지시선은 칠 밖에', () => {
+  const { api } = app(), sq = (x, y, s) => { const o = []; for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) o.push([x + (i + 0.5) * s / 10, y + (j + 0.5) * s / 10, s * s / 100]); return o; };
+  const list = [[300, 300], [420, 300], [300, 420], [420, 420], [0, 0], [1780, 940]].map(([x, y]) => ({ pts: sq(x, y, 120), w: 130, h: 64, leader: false })).concat([[900, 500], [930, 500], [900, 530]].map(([x, y]) => ({ pts: sq(x, y, 28), w: 150, h: 64, leader: true })));
+  const title = { x0: 100, y0: 200, x1: 700, y1: 300 }, at = api.llmPlace(list, [title], sq(960, 440, 60), 1920, 1080), R = at.map((p, i) => ({ x0: p.x - list[i].w / 2, y0: p.y - 32, x1: p.x + list[i].w / 2, y1: p.y + 32 }));
+  const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1, on = (i) => list[i].pts.filter(([x, y]) => x > R[i].x0 && x < R[i].x1 && y > R[i].y0 && y < R[i].y1).length;
+  R.forEach((r, i) => { assert.ok(!hit(r, title), '제목 ' + i); assert.ok(r.x0 >= 0 && r.y0 >= 0 && r.x1 <= 1920 && r.y1 <= 1080, '화면 ' + i); R.slice(i + 1).forEach((q, j) => assert.ok(!hit(r, q), `겹침 ${i}×${i + 1 + j}`)); });
+  for (let i = 0; i < 6; i++) assert.ok(on(i) > 5 && on(i) < 70, `걸침 ${i} ${on(i)}`); for (let i = 6; i < 9; i++) assert.equal(on(i), 0, '지시선 라벨이 제 칠을 가림 ' + i);
 });
 
 test('실행 — 되돌리기 한 칸으로 묶기, 한 번에 하나, 렌더 중·그리는 중이면 거절, 없는 이름·오류는 글로', async () => {

@@ -122,7 +122,7 @@ desktop/            데스크톱 앱(Electron 껍데기 + 내장 헬퍼 wns/) �
 | 49 | `js/floating-panels.js` | 670 | 떼어낸 창, 패널 크기, 레이아웃, **제목줄 메뉴(추출·프로젝트·설정(렌치))**, 시작 화면 | `popOut` `dockSec` `loadLayout` `setupMenus` `setupStartScreen` `showStartScreen` |
 | 50 | `js/tour.js` | 200 | 둘러보기(온보딩 투어) | `tourOpen` `tourGo` `wireTour` |
 | 51 | `js/app-update.js` | 396 | **앱 업데이트**(데스크톱, 10-12 — 10장 '앱 업데이트'): **설정(렌치) 메뉴 '앱 업데이트' 묶음**(`#cfgUpdGroup`>`#updBox` — 안은 `updMenuHTML`(순수 함수, 글자는 다 이스케이프): 지금 판·상태 알약(최신이에요·새 판 있어요·업데이트 폴더에 못 닿아요·개발판·점검 모드), 새 판이면 그 판의 바뀐 점과 [업데이트하기], 확인 시각·[다시 확인](`#updCheck`), 업데이트 내역(최근 판부터·지금 판/새 판 표시·길면 묶음 안 스크롤), 이전 판으로 되돌리기(업데이트 폴더에 설치 파일이 남은 낮은 판만 [이 판으로 설치] → 확인 팝업 `updRollbackAsk` → 같은 받기 길 `{ rollback: true }`). 버튼은 묶음 하나에 위임(`updMenuClick`), 메뉴를 열 때 `updMenuOpened`(setupMenus — 깜빡임 유지·1분 넘은 확인이면 다시). **렌치 깜빡임**(`updBadge` — 새 판이면 `#helperBtn.updNew` 빨간 숨쉬기 + 빨간 점·툴팁 `data-upd-tip`, 메뉴 열기·나중에·옛 본 판 기록과 무관하게 유지, 최신/업데이트 없음이면 해제. 되돌린 판의 자동 팝업 억제는 별도 유지). '새 업데이트가 있습니다' 토스 팝업(판·지금 판·크기·올린 날 알약, 바뀐 점, [나중에]·[지금 설치] — 렌더·이미지 추출·AE 보내는 중이거나 다른 토스 팝업이 떠 있으면 끝난 뒤 `updTryShow`), [나중에]·닫기 = `updateLater`(이번 실행 동안 그 판은 저절로 다시 안 뜸 — 메뉴에선 언제든), [지금 설치]·[업데이트하기]·[되돌리기] = 닫기 전 묻기 `closeAsk` 그대로(`updAskSave`) → 받기 진행 막대·[취소] → 결과(성공 = 곧 앱이 꺼짐, 실패 = 같은 팝업에 까닭 `updErrText` + [다시 확인] `updCheckNow`). 배선 `updWire`(boot.js) | `updWire` `updShow` `updFetch` `updCheckNow` `updMenuOpened` `updMenuHTML` `updMenuClick` `updRollbackAsk` `updBadge` `updInstall` `updAskSave` `updResultView` `updErrText` |
-| 52 | `js/llm-link.js` | 439 | **AI 연결**(Codex — 데스크톱, 12-21 — 10장 'AI 연결'): AI가 부른 명령을 앱 기능으로 실행, 지역 이름·색 알아듣기, 설정(렌치) 메뉴 'AI 연결' 묶음(`#cfgLlmGroup`>`#llmBox`) | `LLM_CMDS`(명령 → 실행) `LLM_READ` `llmRun`(하나씩·되돌리기 한 칸·바쁘면 거절) `llmResolve`(이름 → 구역) `llmColor` `llmZones` `llmStatus` `llmMenuHTML` `llmWire` |
+| 52 | `js/llm-link.js` | 590 | **AI 연결**(Codex — 데스크톱, 12-21 — 10장 'AI 연결'): AI가 부른 명령을 앱 기능으로 실행, 지역 이름·색 알아듣기, 칠한 지역 이름 라벨 자리 고르기, 설정(렌치) 메뉴 'AI 연결' 묶음(`#cfgLlmGroup`>`#llmBox`) | `LLM_CMDS`(명령 → 실행) `LLM_READ` `llmRun`(하나씩·되돌리기 한 칸·바쁘면 거절) `llmResolve`(이름 → 구역) `llmColor` `llmZones` `llmStatus` `llmMenuHTML` `llmWire` |
 | 53 | `js/boot.js` | 119 | 파일 끌어다 놓아 열기 + **앱 부팅 순서**(build·wire·loadLayout·renderAll, 이어 열기, 자동 저장 타이머) — **반드시 마지막** | `setupDropOpen` + 부팅 문장, `work` `freshOpen` `pendingStart` |
 
 경계 조정(2026-10-08, 코드 무변경 — 이어 붙인 텍스트는 그대로): 처음 분할의 `cg-setup.js` 뒤쪽(팝업 닫힘 애니메이션·토스 카드 모달)을
@@ -452,7 +452,10 @@ boot.js 최상위 const `work freshOpen pendingStart tourWillOpen defaultsChange
   - **Codex 등록**: `~/.codex/config.toml` 에 `[mcp_servers.weathercg]` 한 묶음만 넣고 뺀다. 고치기 전 `config.toml.weathercg-bak`, 다른 줄이 달라지면 쓰지 않는다(`othersSame`). 켜진 Codex 는 껐다 켜야 안다.
     앱 쪽 스위치·앱을 껐다 켜는 것은 Codex 를 다시 안 켜도 된다(다리가 부를 때마다 `link.json` 을 새로 읽는다).
   - **명령 더하기**: `desktop/llm-tools.js`(이름·설명·인자) + `js/llm-link.js` `LLM_CMDS` + 읽기만 하면 `LLM_READ` — `tests/llm-link.test.cjs` 가 짝을 본다. 앱 함수는 사람이 누를 때 부르는 것을 그대로 부르고, 실패는 사람 말로 던진다.
-  - 아직 없음: 태풍, 영상 렌더, AE 보내기, 라벨.
+  - **칠한 지역 이름 라벨**(12-22 사용자 — '어제 만든 CG처럼 서울지도에서 칠해주고 칠한 지역만 라벨로'): `label_regions` = `llmLabelGroups`(구·시도를 통째로 거의 한 색으로 칠했으면 하나, 일부면 구역마다, 40개까지) →
+    `llmInk`(연한 칠 위는 같은 계열 짙은 색 글자) → `llmPlace`(구역의 실제 모양을 점으로 떠서 라벨끼리·제목·범례와 안 겹치는 자리, 라벨보다 훨씬 작은 동은 지시선). 같은 이름 라벨은 새로 안 만들고 색만 맞춘다. `edit_labels` = 글·자리·색·크기·지우기.
+    숫자 라벨: 통보문은 자동, 생활기상·미세먼지는 `load_air` 의 `labels`(앱 '수치 라벨' 스위치와 같음), 기온·격자 예보·특보는 앱에 숫자 라벨이 없어 이름 라벨만.
+  - 아직 없음: 태풍(라벨 포함), 영상 렌더, AE 보내기, 지도 위치·크기.
 - **앱 업데이트**(2026-10-12 사용자 요청 — '업데이트될 때마다 R:\[F]_Util\WNS\Ver 에 올려 주고, 새 설치 파일이 나오면 앱에서 감지해 팝업, 설치 누르면 자동으로 새로 설치'.
   같은 날 2차 요청 — '업데이트가 있으면 렌치를 깜빡이고, 드롭다운의 배치·설정 옮기기는 빼고 업데이트 내역·몇 판인지·업데이트하기 버튼, 그 밑에 과거 판으로 교체(최신 판에 예상 못 한 오류가 있을 수 있어서)'):
   - **올리기 — 사용자 상시 승인(2026-10-12)**: 버전업 설치판은 별도 재승인 없이 지정 폴더 게시까지 마무리한다. 일반 코드 수정마다 임의로 판을 올리지 않으며, `--force`·판 내리기·사용자 앱 실제 설치/재시작은 별도 요청이 필요하다. 판을 올려(`desktop/package.json` version) 커밋 → 필수 전체 검사·부팅 검사 → `node tools/build-installer.cjs` → `node tools/check-installed.cjs …\out\win-unpacked` →

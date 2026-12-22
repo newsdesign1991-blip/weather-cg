@@ -1,7 +1,7 @@
 // AI 연결 끝까지 점검(12-21) — 앱(점검 모드, 숨김 창)을 띄우고 설정에서 켜고 Codex 설정에 등록한 뒤, 그 설정에 적힌 다리 exe 를
 // Codex 처럼 표준 입출력(MCP)으로 부려 본다. 사용자 앱·사용자 Codex 설정(~/.codex)은 건드리지 않는다(임시 사용자 폴더·임시 CODEX_HOME).
 // 사용: node desktop/test/llm-flow-check.cjs [--net] [--min] [--shots=<폴더>] [--hold=<초>]
-//  - 기본: 인터넷 없이 되는 것(켜기·등록·시작 화면·칠하기·글자·되돌리기·화면·저장·끄기) — 약 30초
+//  - 기본: 인터넷 없이 되는 것(켜기·등록·시작 화면·칠하기·글자·라벨·되돌리기·화면·저장·끄기) — 약 1분
 //  - --net: 기상청에서 진짜로 특보·통보문·기온·미세먼지를 받아 칠한다(이 점검용 헬퍼를 빈 포트에 따로 띄운다)
 //  - --min: 창을 보였다가 작업 표시줄로 내려 둔 채 부린다(사용자가 Codex 를 보며 앱을 내려 둔 때)
 //  - --shots: view_screen 그림을 그 폴더에 남긴다    - --hold=<초>: 끝난 뒤 앱을 그만큼 켜 둔다(진짜 Codex 로 불러 볼 때 — 등록 정보 위치를 출력)
@@ -135,6 +135,31 @@ function mcp(exe) {
   r = await c.call('save_image', { name: '시험/..\\저장:이름', layer: 'fills' }); ok('같은 이름은 새 이름으로', !r.err && r.j.saved !== p1 && / \(2\)\.png$/.test(r.j.saved), r.text);
   r = await c.call('set_scene', { map: 'warnsea' }); r = await c.call('paint_regions', { items: [{ regions: ['강릉', '동해중부앞바다', '경상북도', '강원중부앞바다'], color: '폭염경보' }] });
   ok('특보 지도 — 구역 묶음·시도·바다', !r.err && !r.j.not_painted && r.j.done.map((x) => x.count).join() === '2,3,' + r.j.done[2].count + ',1' && r.j.done[2].count > 25 && r.j.done[0].color === '#FA2E1E', r.text);
+  // 칠한 지역 이름 라벨(12-22) — 서울 구 11곳(사용자 CG '저상형 청소차 현황'), 동만 칠한 때, 전국 시도·시군
+  const look = async (nm) => { if (!SHOTS) return; const v = await c.call('view_screen', { width: 1280 }); fs.mkdirSync(SHOTS, { recursive: true }); if (v.img) fs.writeFileSync(path.join(SHOTS, nm + '.png'), v.img); };
+  // 라벨끼리·제목과 겹침, 화면 밖 — 없어야 한다
+  const clash = () => ev(`(() => { const L = S.labels.filter((b) => !b.off).map((b) => [b.title || b.txt, itemRect('label', b.id)]), T = S.texts.filter((t) => !t.off && t.txt.trim()).map((t) => ['글 ' + t.txt, itemRect('text', t.id)]), out = [], hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+    L.forEach(([n, r], i) => { if (r.x0 < 0 || r.y0 < 0 || r.x1 > 1920 || r.y1 > 1080) out.push(n + ' 화면 밖'); L.slice(i + 1).concat(T).forEach(([m, q]) => { if (hit(r, q)) out.push(n + '×' + m); }); }); return out; })()`);
+  r = await c.call('set_scene', { map: 'seoul' }); r = await c.call('label_regions'); ok('칠한 곳이 없으면 라벨 안 닮', r.err && /paint_regions/.test(r.text), r.text);
+  await c.call('set_texts', { texts: [{ id: 't1', text: '서울시' }, { id: 't2', text: '저상형 청소차 현황' }, { id: 't3', text: '자료 : 서울시' }] });
+  r = await c.call('paint_regions', { items: [{ regions: ['은평구'], color: '#A9EFB0' }, { regions: ['서대문구', '강동구', '양천구', '영등포구', '구로구', '관악구'], color: '#6BE07A' }, { regions: ['용산구'], color: '#12A62B' }, { regions: ['마포구', '금천구'], color: '#0B7220' }, { regions: ['강남구'], color: '#064515' }] });
+  ok('서울 구 칠하기', !r.err && r.j.done.length === 11 && !r.j.not_painted, r.text);
+  const u2 = await ev('undoStack.length'); r = await c.call('label_regions'); await look('seoul-gu');
+  ok('구 라벨 11개 — 이름·칠한 색·글자색', !r.err && r.j.added.map((x) => x.text).sort().join() === '강남구,강동구,관악구,구로구,금천구,마포구,서대문구,양천구,영등포구,용산구,은평구' && r.j.added.find((x) => x.text === '강남구').color === '#064515' && (await ev('S.labels.map((b) => b.txtCol).sort().join()')) === Array(7).fill('#064515').concat(Array(4).fill('#FFFFFF')).sort().join(), [r.ms, r.text]);
+  ok('구 라벨 — 되돌리기 한 칸·겹침 없음', (await ev('undoStack.length')) === u2 + 1 && !(await clash()).length, await clash());
+  await c.call('paint_regions', { items: [{ regions: ['은평구'], color: '빨강' }, { regions: ['중구'], color: '노랑' }] }); r = await c.call('label_regions');
+  ok('다시 부르면 새로 칠한 곳만 더하고 색만 맞춤', !r.err && r.j.added.map((x) => x.text).join() === '중구' && r.j.already.length === 11 && r.j.already.find((x) => x.text === '은평구').color === '#FA2E1E' && !(await clash()).length, r.text.slice(0, 600));
+  r = await c.call('edit_labels', { items: [{ label: '은평구', x: 300, y: 700, text: '3대', title: '은평구' }, { label: '중구', remove: true }] });
+  ok('라벨 옮기기·내용·지우기', !r.err && r.j.changed === 1 && r.j.removed === 1 && r.j.labels.some((x) => x.title === '은평구' && x.text === '3대' && x.x === 300 && x.y === 700) && !r.j.labels.some((x) => x.text === '중구'), r.text);
+  r = await c.call('edit_labels', { items: [{ label: '없는구', text: 'x' }] }); ok('없는 라벨은 안 바꿈', r.err && /없는 라벨/.test(r.text), r.text.slice(0, 200));
+  r = await c.call('undo', { steps: 4 }); ok('라벨 되돌리기', !r.err && (await ev('S.labels.length')) === 0 && (await ev('Object.keys(fills()).length')) > 100, r.text);
+  r = await c.call('label_regions', { items: [{ region: '강남구', text: '12대' }, { region: '마포구', text: '9대' }, { region: '종로구' }] }); await look('seoul-num');
+  ok('이름 + 숫자 라벨, 안 칠한 곳은 알림', !r.err && r.j.added.length === 2 && r.j.added[0].title === '강남구' && r.j.added[0].text === '12대' && /칠하지 않은/.test(r.j.not_labeled[0].why), r.text);
+  await c.call('undo', { steps: 2 }); r = await c.call('paint_regions', { items: [{ regions: ['성수1가1동', '성수2가1동', '한남동', '여의도동'], color: '하늘색' }, { regions: ['역삼1동', '잠실본동', '목1동'], color: '빨강' }] }); const dn = r.j ? r.j.done.length : 0;
+  r = await c.call('label_regions'); await look('seoul-dong'); ok('동 라벨 — 지시선', !r.err && dn >= 6 && r.j.added.length === dn && (await ev("S.labels.every((b) => b.style === 'leader' && b.ax > 0)")) && !(await clash()).length, [dn, r.text, await clash()]);
+  await c.call('undo', { steps: 2 }); await c.call('set_scene', { map: 'sgg' }); await c.call('paint_regions', { items: [{ regions: ['강원', '전남', '제주'], color: '파랑' }, { regions: ['경기 수원', '부산', '포항', '한라산'], color: '노랑' }] });
+  r = await c.call('label_regions'); await look('sgg'); ok('전국 — 시도 전체는 하나, 시군은 이름', !r.err && ['강원', '전남', '부산'].every((n) => r.j.added.some((x) => x.text === n)) && !(await clash()).length, [r.text, await clash()]); await c.call('undo', { steps: 2 });
+
   const many = await Promise.all([c.call('get_status'), c.call('find_regions', {}), c.call('nope'), c.call('get_status')]);
   ok('한꺼번에 불러도 차례로', many[0].j && many[1].j && many[2].err && many[3].j, many.map((x) => x.text.slice(0, 60)));
 
@@ -148,15 +173,18 @@ function mcp(exe) {
     r = await c.call('load_warnings', { sea: false }); ok('특보 불러와 칠하기', !r.err && r.j.result, [r.ms, r.text.slice(0, 700)]); await shot('warnings');
     r = await c.call('load_warnings', { at: '2026-08-05 14:00' }); ok('지난 시각 특보', !r.err && r.j.warnings.length, [r.ms, r.text.slice(0, 500)]); await shot('warnings-past');
     const b = await c.call('load_bulletin'); ok('통보문 목록', !b.err, [b.ms, b.text.slice(0, 700)]);
-    if (b.j && b.j.choices && b.j.choices.length) { const u1 = await u(); r = await c.call('paint_bulletin', { pick: 0 }); ok('통보문 칠하기 · 되돌리기 한 칸', !r.err && (await u()) === u1 + 1, [r.ms, r.text.slice(0, 500)]); await shot('bulletin'); }
+    if (b.j && b.j.choices && b.j.choices.length) { const u1 = await u(); r = await c.call('paint_bulletin', { pick: 0 }); ok('통보문 칠하기 · 숫자 라벨 · 되돌리기 한 칸', !r.err && (await u()) === u1 + 1 && (await ev('S.labels.some((b) => b.bul)')), [r.ms, r.text.slice(0, 500)]); await shot('bulletin'); }
     r = await c.call('load_forecast', { kind: 'tm' }); ok('기온 목록', !r.err && r.j.choices.length, [r.ms, r.text.slice(0, 500)]);
     r = await c.call('paint_forecast', { kind: 'tm', pick: 0 }); ok('기온 칠하기', !r.err, [r.ms, r.text.slice(0, 500)]); ok('앞서 본 특보 범례가 안 남음', !/폭염|열대야|풍랑/.test(await ev('document.querySelector("#L_legend").textContent'))); await shot('temp');
+    r = await c.call('label_regions', { items: ['서울', '강릉', '대전', '광주', '대구', '부산'].map((region) => ({ region })) }); ok('기온 지도에 이름 라벨', !r.err && r.j.added.length === 6, r.text.slice(0, 500)); await shot('temp-labels'); await c.call('undo');
     r = await c.call('paint_forecast', { kind: 'pty', pick: 0 }); ok('다른 항목은 목록 먼저', r.err && /load_forecast/.test(r.text), r.text);
     r = await c.call('load_forecast', { kind: 'pty' }); ok('비·눈 목록(다시 안 받음)', !r.err && r.ms < 3000, [r.ms, r.text.slice(0, 300)]);
     r = await c.call('paint_forecast', { kind: 'pty', pick: 1 }); ok('비·눈 칠하기', !r.err, [r.ms, r.text.slice(0, 500)]);
     r = await c.call('paint_regions', { items: [{ regions: ['서울'], color: '빨강' }] }); ok('격자에 가림 알림', !r.err && /hide_grid/.test(r.j.warning || ''), r.text);
     r = await c.call('load_air', { kind: 'fc_pm10' }); ok('미세먼지 예보', !r.err && r.j.choices.length, [r.ms, r.text.slice(0, 600)]);
     if (r.j && r.j.choices.length > 1) { r = await c.call('load_air', { kind: 'fc_pm10', pick: 1 }); ok('다른 날로', !r.err && r.ms < 3000, [r.ms, r.text.slice(0, 300)]); } await shot('dust-forecast');
+    const u3 = await u(); r = await c.call('load_air', { kind: 'fc_pm10', pick: 0, labels: true }); ok('미세먼지 예보 — 등급 라벨 켜기', !r.err && r.j.number_labels > 10 && (await u()) === u3 + 1, [r.ms, r.text.slice(0, 300)]); await shot('dust-labels');
+    r = await c.call('load_air', { kind: 'fc_pm10', pick: 0, labels: false }); ok('등급 라벨 끄기', !r.err && r.j.number_labels === 0, r.text.slice(0, 200));
     r = await c.call('load_air', { kind: 'pm25' }); ok('초미세먼지 농도', !r.err, [r.ms, r.text.slice(0, 400)]);
   }
 
