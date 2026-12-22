@@ -196,6 +196,34 @@ function llmInk(col) {
 const llmLabelInfo = (b) => ({ id: b.id, text: b.txt, ...(b.title ? { title: b.title } : {}), x: b.x, y: b.y, color: b.fill });
 function llmNeedLabels() { llmNeedScene(); if (isTyphoon()) throw new Error('태풍 지도에는 칠하는 지역이 없어요. 날짜 라벨·지명은 edit_typhoon 으로 다세요.'); }
 
+// 밝기·CG 종류를 바꾸면 앱은 그 배치를 통째로 불러와 거기 적힌 예시 제목('내일~모레 예상 강수량')까지 가져온다 → 기온 지도에 강수량 제목이 붙었다(12-22).
+// 글자는 지금 것을 지키고 모양·자리만 새 배치 것으로. old = 바꾸기 전 글줄, cur = 새 글줄(고친다). 짝 없는 새 줄은 숨기고, 제목이 한 줄인 배치(VF)면 둘째 줄을 첫 줄에 잇는다
+function llmKeepWords(old, cur) {
+  const at = new Map(cur.map((t) => [t.id, t])), UNIT = /^(mm|cm|℃|%|m\/s|등급)/;
+  for (const o of old) {
+    const t = at.get(o.id); let w = String(o.txt || '');
+    if (!t) {
+      const one = o.id === 't2' && cur.find((x) => x.id === 't1');
+      if (o.off || !w.trim()) continue;
+      if (one) one.txt = [one.off ? '' : one.txt.trim(), w.trim()].filter(Boolean).join(' '), delete one.off; else cur.push(JSON.parse(JSON.stringify(o)));
+      continue;
+    }
+    at.delete(o.id);
+    if (/^단위/.test(w) && UNIT.test(t.txt)) w = w.replace(/^단위\s*:?\s*/, ''); else if (UNIT.test(w) && /^단위/.test(t.txt)) w = '단위 : ' + w;
+    if (t.txt !== w) { t.txt = w; delete t.runs; }
+    if (o.off) t.off = 1; else delete t.off;
+    if (o.autoBlank) t.autoBlank = 1; else delete t.autoBlank;
+  }
+  for (const t of at.values()) t.off = 1;
+}
+// VF 는 단위가 제목 바로 오른쪽 같은 줄이라 제목이 길어지면 겹친다 → 겹칠 때만 제목 끝 뒤로
+function llmUnitAside() {
+  if (S.res !== '1920x1080-vf') return;
+  const t1 = S.texts.find((t) => t.id === 't1' && !t.off), t3 = S.texts.find((t) => t.id === 't3' && !t.off), a = t1 && itemRect('text', 't1'), b = t3 && itemRect('text', 't3');
+  if (!a || !b || !(b.x0 < a.x1 + 6 && a.x0 < b.x1 && b.y0 < a.y1 && a.y0 < b.y1)) return;
+  t3.x = Math.round(t3.x + a.x1 + 14 - b.x0); renderTexts();
+}
+
 // ===================== 명령 =====================
 const LLM_READ = new Set(['get_status', 'view_screen', 'load_bulletin', 'load_forecast', 'find_regions']);   // 작업을 안 바꾸는 것
 const LLM_CMDS = {
@@ -221,11 +249,13 @@ const LLM_CMDS = {
         if (!a.map && !a.cg) return llmStatus();
       } else if (!a.map || !a.cg) throw new Error('새로 시작하려면 cg 와 map 을 모두 주세요.');
     } else if (!a.map && !a.cg) throw new Error('cg 나 map 중 하나는 주세요.');
+    const words = going && (!a.map || a.map === S.style) && a.cg && LLM_CG[a.cg] !== S.res ? JSON.parse(JSON.stringify(S.texts || [])) : null;   // CG 종류만 바꿀 때
     pendingRes = a.cg ? LLM_CG[a.cg] : S.res; pendingStyle = a.map || S.style;
     applyCgSetup();
     for (let i = 0; i < 40 && startScreenOn(); i++) await llmWait(100);
+    if (words) { llmKeepWords(words, S.texts); renderAll(); llmUnitAside(); refreshPanel(); }
     const left = going && !isTyphoon() ? labelList().filter((b) => !b.off).length : 0;
-    return { ...llmStatus(), ...(left ? { note: `하던 작업을 이어서 하는 중이라 앞서 단 라벨 ${left}개가 남아 있어요. 새 그림에 안 맞으면 edit_labels 로 지우세요.` } : {}) };
+    return { ...llmStatus(), ...(left ? { note: `하던 작업을 이어서 하는 중이라 앞서 단 라벨 ${left}개가 남아 있어요. 새 그림에 안 맞으면 edit_labels 로 지우거나 다시 다세요.` } : {}) };
   },
 
   async load_warnings(a) {
@@ -427,7 +457,7 @@ const LLM_CMDS = {
     if (go.length) {
       pushUndo();
       for (const [t, v, k] of go) { t.txt = v; delete t.runs; if (v) delete t.off; if (!v && k === 'unit') t.autoBlank = 1; else delete t.autoBlank; }
-      renderTexts(); refreshPanel();
+      renderTexts(); llmUnitAside(); refreshPanel();
     }
     return { changed: go.length, texts: llmTexts() };
   },

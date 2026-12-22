@@ -446,14 +446,20 @@ Object.assign(LLM_CMDS, {
     llmNeedScene();
     if (a.mode == null && a.legend == null && a.legend_layout == null) throw new Error('mode·legend·legend_layout 중 하나를 주세요.');
     if (a.legend === false && S.style === 'typhoon') throw new Error('태풍 지도의 범례는 늘 보여요. 사용자가 앱의 [범례]에서 항목을 끌 수 있어요.');
-    if (a.mode && (a.mode === 'light') !== !!S.cgLight) setCgMode(a.mode === 'light');
+    if (a.mode && (a.mode === 'light') !== !!S.cgLight) {
+      const old = JSON.parse(JSON.stringify({ texts: S.texts || [], map: S.map, insets: S.insets, on: S.legend && S.legend.on, horiz: S.legend && S.legend.horiz }));
+      setCgMode(a.mode === 'light');
+      llmKeepWords(old.texts, S.texts); S.map = old.map; if (old.insets) S.insets = old.insets;   // 글자·지도 크기는 지금 것(라벨 자리도 그대로 맞는다)
+      if (S.legend) { S.legend.on = old.on; S.legend.horiz = old.horiz; }
+      renderAll(); syncPanelFromState();
+    }
     if (a.legend != null || a.legend_layout) {
       pushUndo(); const g = (S.legend ||= { items: [] });
       if (a.legend != null) { g.on = a.legend ? 1 : 0; if (a.legend) ensureLegendInVfPanel(); }
       if (a.legend_layout) g.horiz = a.legend_layout === 'horizontal' ? 1 : 0;
       syncPanelFromState(); renderVfBar(); renderLegend();
     }
-    return { mode: S.cgLight ? 'light' : 'dark', legend: !!(S.legend && S.legend.on), legend_layout: S.legend && S.legend.horiz ? 'horizontal' : 'vertical', next: 'view_screen 으로 확인하세요.' };
+    return { mode: S.cgLight ? 'light' : 'dark', legend: !!(S.legend && S.legend.on), legend_layout: S.legend && S.legend.horiz ? 'horizontal' : 'vertical', texts: llmTexts(), next: 'view_screen 으로 확인하세요.' };
   },
 });
 LLM_READ.add('find_typhoons');

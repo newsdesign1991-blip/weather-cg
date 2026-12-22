@@ -26,7 +26,7 @@ function app(more) {
     startScreenOn: () => false, closeBusyWhat: () => '', painting: false, brushStroke: null, animPlaying: false, animT: null, updateUndoBtns: () => log.push('btns'),
     TA_DATE_RE: /^(오늘|내일|모레|\d+일)/, AUTO_TITLE_RE: /강수량|기온|적설/, AUTO_UNIT_RE: /^단위/, pushUndo: () => undoStack.push({ n: undoStack.length }), renderTexts: () => log.push('texts'), refreshPanel: () => {}, log, ...more,
   };
-  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, llmZones, llmTextOf, llmLabelGroups, llmInk, labelPlace, llmDay, llmSpan, llmLabelIdx, llmTypKey, llmTypPick, llmTypMeets, llmCityName, llmShortNames };', c);
+  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, llmZones, llmTextOf, llmLabelGroups, llmInk, labelPlace, llmDay, llmSpan, llmLabelIdx, llmTypKey, llmTypPick, llmTypMeets, llmCityName, llmShortNames, llmKeepWords };', c);
   return c;
 }
 const Z = (id, sido, zone, gu) => ({ id, sido, zone, ...(gu ? { gu } : {}) });
@@ -136,6 +136,15 @@ test('새 명령 약속 — 지난 발표·여러 태풍·기관은 까닭을 �
   await no('load_typhoon', { sources: ['jma'], issued_at: '2022-09-04' }, /기상청 자료만/); await no('load_typhoon', { from: '2022-09-06', to: '2022-09-01' }, /뒤예요/); await no('edit_typhoon', { labels: 'day' }, /load_typhoon/); await no('filter_warnings', { only: ['한파'] }, /load_warnings/);
   await no('zoom_map', {}, /하나를 주세요/); await no('set_look', {}, /하나를 주세요/); assert.equal(c.undoStack.length, 0, '거절하면 되돌리기 칸도 안 쌓는다');
   c.apiKey = () => ''; await no('find_typhoons', {}, /API 설정/); c.apiKey = () => 'k'; c.pingHelper = async () => ({ up: false }); await no('find_typhoons', {}, /껐다 켜/);
+});
+
+test('밝기·CG 종류를 바꿔도 제목 글자는 지금 것 — 모양은 새 배치, 한 줄 배치(VF)는 이어 붙이고 단위 꼴을 맞춘다', () => {
+  const { api } = app(), T3 = (a, b, c, m) => [{ id: 't1', txt: a, x: m }, { id: 't2', txt: b, x: m }, { id: 't3', txt: c, x: m }], show = (l) => l.map((t) => (t.off ? '(숨김)' : t.txt)).join(' | ');
+  const old = T3('23일', '낮 최고기온', '단위 : ℃', 1), light = T3('내일~모레', '예상 강수량', '단위 : mm', 2); light[1].runs = [1];
+  api.llmKeepWords(old, light); assert.equal(show(light), '23일 | 낮 최고기온 | 단위 : ℃'); assert.ok(light.every((t) => t.x === 2) && !light[1].runs, '자리는 새 배치');
+  const vf = [{ id: 't1', txt: '주말 예상 강수량' }, { id: 't3', txt: 'mm' }]; api.llmKeepWords(old, vf); assert.equal(show(vf), '23일 낮 최고기온 | ℃');
+  const back = T3('내일~모레', '예상 강수량', '단위 : mm', 3); api.llmKeepWords(vf, back); assert.equal(show(back), '23일 낮 최고기온 | (숨김) | 단위 : ℃');
+  const hid = T3('가', '나', '다', 4); api.llmKeepWords([{ ...old[0], off: 1 }, old[1], old[2], { id: 'x9', txt: '사용자가 더한 줄', x: 7 }], hid); assert.equal(show(hid), '(숨김) | 낮 최고기온 | 단위 : ℃ | 사용자가 더한 줄');
 });
 
 test('실행 — 되돌리기 한 칸으로 묶기, 한 번에 하나, 렌더 중·그리는 중이면 거절, 없는 이름·오류는 글로', async () => {
