@@ -38,7 +38,7 @@ function env() {
     fetch:async()=>({ok:true}),_typScanRecent:async(url,td)=>td?null:{text:row(1)+'\n'+row(2)},
   };
   vm.createContext(ctx);
-  vm.runInContext("const _cnum=v=>Number(v)||0;\n" + ['fmtKST','typPointFromRow','parseTypNow','typTdPointFromRow','parseTdRows','parseKmaTyphoonList','chooseTyphoonFromList','applyPickedTyphoon','jmaAreaRadKm','fetchJma','fetchTyphoon','compareBulkValue','applyCompareBulk'].map(fn).join('\n'),ctx);
+  vm.runInContext("const _cnum=v=>Number(v)||0;\n" + ['fmtKST','typPointFromRow','parseTypNow','typTdPointFromRow','parseTdRows','parseKmaTyphoonList','chooseTyphoonFromList','applyPickedTyphoon','jmaAreaRadKm','jmaTyphoonList','fetchJma','fetchTyphoon','compareBulkValue','applyCompareBulk'].map(fn).join('\n'),ctx);
   return {ctx,calls,modals,observers};
 }
 const tick = () => new Promise(r=>setImmediate(r));

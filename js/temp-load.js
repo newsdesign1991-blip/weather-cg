@@ -593,6 +593,7 @@ function taSetDate(txt) {
   dt.txt = txt; delete dt.runs;
   return true;
 }
+let _taLast = null;   // 마지막으로 칠한 기온 { st, vals: { 구역 id: ℃ } } — 도시별 숫자 라벨(js/llm-map.js label_values)이 읽는다
 // [선택한 기온 칠하기] — 지금 보던 예보 지도(시도군/시도)에, 아니면 시도군 지도에. 칠한 조각 수 반환(못 칠하면 0)
 function taPaintPick() {
   const it = taPickList[taPickIndex]; if (!it) return 0;
@@ -611,6 +612,7 @@ function taPaintPick() {
   }
   const F = {};
   for (const [id, v] of Object.entries(vals)) F[id] = taKmaColor(v);
+  _taLast = { st, vals };
   S.fillsByStyle[st] = F;
   (S.softZonesByStyle ||= {})[st] = [];   // 기온은 경계가 애매한 표현이 없다(부드러운 경계 대상 없음)
   // 5km 격자 — 칠하기 직전에 받은 것(taPaintGo)이 이 기온이면 시군 칠 위에 얹고, 아니면 옛 격자를 뺀다
@@ -625,6 +627,7 @@ function taPaintPick() {
   const tx = autoTitleTexts(it.max ? '낮 최고기온' : '아침 최저기온', '단위 : ℃') | taSetDate(`${it.day}일`);
   if (tx) renderTexts();
   refreshPanel();
+  renderLegend();   // 바람·강수량을 칠했다가 기온을 칠하면 앞 범례가 남았다(12-22)
   const vs = Object.values(vals), lo = Math.min(...vs), hi = Math.max(...vs);
   const out = vs.filter((v) => v < TA_KMA_MIN || v > TA_KMA_MAX).length;
   const parts = [`${Object.keys(F).length}개 ${st === 'sido' ? '시도' : '시군'} 칠함`, `${lo}~${hi}℃`];

@@ -193,22 +193,24 @@ const curTyphoonIssue = () => (S.typhoon && S.typhoon.issues[S.typhoon.sel]) || 
 const curTyphoonPoints = () => { const it = curTyphoonIssue(); return it ? it.points : []; };
 
 // 화면 맞춤 — 로드된 태풍 경로 + 한반도가 다 들어오도록 자동 계산. 경로 없으면 광역 기본.
-function setTyphoonDefaultView() {
+// only = 이 지점들만 화면에 들어오게(표시 기간에 맞춘 보기 — js/llm-map.js). 안 주면 경로 전체
+function setTyphoonDefaultView(only) {
+  if (!Array.isArray(only) || !only.length) only = null;   // 단추·이벤트에서 그대로 불러도 되게
   let lo0 = 124, lo1 = 132, la0 = 33, la1 = 39;   // 한반도는 항상 포함
-  const acc = [];
-  const pts = curTyphoonPoints();
+  const acc = only ? [...only] : [];
+  const pts = only ? null : curTyphoonPoints();
   if (pts && pts.length) acc.push(...pts);
   // 비교 지도: 모든 비교 예보선 지점도 프레임에 포함(안 그러면 라인이 화면 밖으로 잘림)
-  if (isTyphoonCompare() && S.typhoon && Array.isArray(S.typhoon.compare)) {
+  if (!only && isTyphoonCompare() && S.typhoon && Array.isArray(S.typhoon.compare)) {
     for (const c of S.typhoon.compare) { if (c && c.show && Array.isArray(c.points)) acc.push(...c.points); }
   }
-  const sample = S.typhoon && !S.typhoon.fromApi && !isTyphoonCompare();
+  const sample = !only && S.typhoon && !S.typhoon.fromApi && !isTyphoonCompare();
   if (sample) { lo0 = 120; lo1 = 134; la0 = 25.2; la1 = 40.2; }   // 샘플(힌남노): 현재 위치~한반도를 적당히 크게 — 끝 예상점은 화면 밖으로 빠져나감
   else if (acc.length) {
     for (const p of acc) { if (p.lon == null || p.lat == null) continue; lo0 = Math.min(lo0, p.lon); lo1 = Math.max(lo1, p.lon); la0 = Math.min(la0, p.lat); la1 = Math.max(la1, p.lat); }
   } else { lo0 = 100; lo1 = 150; la0 = 8; la1 = 47; }
   if (!sample) {
-    const mlon = (lo1 - lo0) * 0.3 + 5, mlat = (la1 - la0) * 0.3 + 5;   // 여백(라인 전체가 여유있게 보이도록)
+    const k = only ? 0.05 : 0.3, m = only ? 2 : 5, mlon = (lo1 - lo0) * k + m, mlat = (la1 - la0) * k + m;   // 여백(라인 전체가 여유있게 보이도록 — 기간에 맞출 때는 바싹)
     lo0 -= mlon; lo1 += mlon; la0 -= mlat; la1 += mlat;
   }
   const box = [[lo0, la1], [lo1, la1], [lo0, la0], [lo1, la0]].map(([lo, la]) => projLL(lo, la));
@@ -216,7 +218,7 @@ function setTyphoonDefaultView() {
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const w = x1 - x0, h = y1 - y0;
   // 안전영역: 왼쪽 제목·범례 열(≈x440)과 오른쪽 진행자 가이드(≈x1170)를 피해 그 안에 맞춘다
-  const SX0 = 445, SX1 = 1240, SY0 = 120, SY1 = 1055, sw = SX1 - SX0, sh = SY1 - SY0;
+  const SX0 = only ? 560 : 445, SX1 = only ? 1620 : 1240, SY0 = only ? 70 : 120, SY1 = only ? 1010 : 1055, sw = SX1 - SX0, sh = SY1 - SY0;
   const s = Math.min(sw / w, sh / h);
   S.map = { x: Math.round(SX0 + (sw - w * s) / 2 - x0 * s), y: Math.round(SY0 + (sh - h * s) / 2 - y0 * s), s: Math.round(s * 1000) / 1000 };
 }

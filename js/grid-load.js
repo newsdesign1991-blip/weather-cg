@@ -303,17 +303,17 @@ async function gfPaintGo() {
   gfGot = { kind, w, f: gfCombine(K, g.list, gp && gp.list) };
   return mapDrop(gfPaintPick, '#taPaint');
 }
-// 시군(시도) 칠 — 조각 안 7×7 점(조각 안에 든 것만)의 격자 값 평균(범주는 가장 많은 값). 점이 하나도 안 들면 조각 중심
-function gfZoneFills(f, sty) {
+// 시군(시도)마다 값 — 조각 안 7×7 점(조각 안에 든 것만)의 격자 값 평균(범주 cat 는 가장 많은 값). 점이 하나도 안 들면 조각 중심. { id: 값 }
+function gfZoneVals(f, cat) {
   const ctx = document.createElement('canvas').getContext('2d');
-  const { cx0, cy0, scale } = MAP.proj, at = sty.cat ? taGridCat : taGridAt;
+  const { cx0, cy0, scale } = MAP.proj, at = cat ? taGridCat : taGridAt;
   const val = (x, y) => {
     const th = taLccTh(x / scale + cx0), ra = taLccRa(2 * Math.atan(Math.exp(cy0 - y / scale)) - Math.PI / 2);
     return at(f, ra * Math.sin(th) + TA_LCC.XO, TA_LCC.ro - ra * Math.cos(th) + TA_LCC.YO);
   };
   const byId = new Map();
   for (const z of curZones()) { if (!byId.has(z.id)) byId.set(z.id, []); byId.get(z.id).push(z); }
-  const F = {}, N = 7;
+  const out = {}, N = 7;
   for (const [id, zs] of byId) {
     const vs = [];
     for (const z of zs) {
@@ -330,10 +330,16 @@ function gfZoneFills(f, sty) {
     }
     if (!vs.length) continue;
     let v;
-    if (sty.cat) { const c = new Map(); let bc = 0; for (const x of vs) { const m = (c.get(x) || 0) + 1; c.set(x, m); if (m > bc) { bc = m; v = x; } } }
+    if (cat) { const c = new Map(); let bc = 0; for (const x of vs) { const m = (c.get(x) || 0) + 1; c.set(x, m); if (m > bc) { bc = m; v = x; } } }
     else v = vs.reduce((s, x) => s + x, 0) / vs.length;
-    const k = sty.idx(v); if (k >= 0) F[id] = sty.hex[k];
+    out[id] = v;
   }
+  return out;
+}
+// 그 값의 색으로 칠 { id: '#…' }(안 칠하는 값은 빠짐)
+function gfZoneFills(f, sty) {
+  const F = {};
+  for (const [id, v] of Object.entries(gfZoneVals(f, sty.cat))) { const k = sty.idx(v); if (k >= 0) F[id] = sty.hex[k]; }
   return F;
 }
 // 칠하기(mapDrop 안 — 물결 사이에 한 번). 칠한 조각 수 반환

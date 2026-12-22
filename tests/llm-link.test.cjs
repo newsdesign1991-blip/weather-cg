@@ -1,4 +1,4 @@
-// AI 연결(Codex) 웹앱 쪽 — js/llm-link.js: 명령 이름이 desktop/llm-tools.js 와 같은지, 지역 이름·색 알아듣기, 되돌리기 한 칸, 설정 메뉴 글, 배선.
+// AI 연결(Codex) 웹앱 쪽 — js/llm-link.js·js/llm-map.js(태풍·확대·숫자 라벨): 명령 이름이 desktop/llm-tools.js 와 같은지, 지역 이름·색 알아듣기, 되돌리기 한 칸, 설정 메뉴 글, 배선.
 // 진짜 앱에서 명령을 부리는 점검 = desktop/test/llm-flow-check.cjs(--net 이면 기상청 자료까지).
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,7 +11,11 @@ const T = require('../desktop/llm-tools');
 const root = path.join(__dirname, '..');
 const html = appSource(path.join(root, 'index.html')).replace(/\r\n/g, '\n');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n');
-const SRC = read('js/llm-link.js');
+const LAB = read('js/labels-mountains.js'), TYC = read('js/typhoon-core.js');
+const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
+const PLACE = cut(LAB, '// ===================== 라벨 자리 잡기', '// ===================== 산 표시');   // 라벨 자리 고르기(labelPlace)
+const DATES = cut(TYC, 'const _typRangeNorm =', '\n') + '\n';
+const SRC = read('js/llm-link.js') + '\n' + read('js/llm-map.js').replace("'use strict';", '') + '\n' + PLACE + DATES;
 
 // 앱의 나머지는 가짜로 — 이 파일이 하는 일만 본다
 function app(more) {
@@ -22,7 +26,7 @@ function app(more) {
     startScreenOn: () => false, closeBusyWhat: () => '', painting: false, brushStroke: null, animPlaying: false, animT: null, updateUndoBtns: () => log.push('btns'),
     TA_DATE_RE: /^(오늘|내일|모레|\d+일)/, AUTO_TITLE_RE: /강수량|기온|적설/, AUTO_UNIT_RE: /^단위/, pushUndo: () => undoStack.push({ n: undoStack.length }), renderTexts: () => log.push('texts'), refreshPanel: () => {}, log, ...more,
   };
-  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, llmZones, llmTextOf, llmLabelGroups, llmInk, llmPlace };', c);
+  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, llmZones, llmTextOf, llmLabelGroups, llmInk, labelPlace, llmDay, llmSpan, llmLabelIdx, llmTypKey, llmTypPick, llmTypMeets, llmCityName, llmShortNames };', c);
   return c;
 }
 const Z = (id, sido, zone, gu) => ({ id, sido, zone, ...(gu ? { gu } : {}) });
@@ -94,10 +98,44 @@ test('라벨 글자색 — 연한 칠은 같은 계열 짙은 색, 진한 칠은
 test('라벨 자리 — 서로·제목과 안 겹치고 화면 안, 상자는 자기 칠에 걸치고, 지시선은 칠 밖에', () => {
   const { api } = app(), sq = (x, y, s) => { const o = []; for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) o.push([x + (i + 0.5) * s / 10, y + (j + 0.5) * s / 10, s * s / 100]); return o; };
   const list = [[300, 300], [420, 300], [300, 420], [420, 420], [0, 0], [1780, 940]].map(([x, y]) => ({ pts: sq(x, y, 120), w: 130, h: 64, leader: false })).concat([[900, 500], [930, 500], [900, 530]].map(([x, y]) => ({ pts: sq(x, y, 28), w: 150, h: 64, leader: true })));
-  const title = { x0: 100, y0: 200, x1: 700, y1: 300 }, at = api.llmPlace(list, [title], sq(960, 440, 60), 1920, 1080), R = at.map((p, i) => ({ x0: p.x - list[i].w / 2, y0: p.y - 32, x1: p.x + list[i].w / 2, y1: p.y + 32 }));
+  const title = { x0: 100, y0: 200, x1: 700, y1: 300 }, at = api.labelPlace(list, [title], sq(960, 440, 60), 1920, 1080), R = at.map((p, i) => ({ x0: p.x - list[i].w / 2, y0: p.y - 32, x1: p.x + list[i].w / 2, y1: p.y + 32 }));
   const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1, on = (i) => list[i].pts.filter(([x, y]) => x > R[i].x0 && x < R[i].x1 && y > R[i].y0 && y < R[i].y1).length;
   R.forEach((r, i) => { assert.ok(!hit(r, title), '제목 ' + i); assert.ok(r.x0 >= 0 && r.y0 >= 0 && r.x1 <= 1920 && r.y1 <= 1080, '화면 ' + i); R.slice(i + 1).forEach((q, j) => assert.ok(!hit(r, q), `겹침 ${i}×${i + 1 + j}`)); });
   for (let i = 0; i < 6; i++) assert.ok(on(i) > 5 && on(i) < 70, `걸침 ${i} ${on(i)}`); for (let i = 6; i < 9; i++) assert.equal(on(i), 0, '지시선 라벨이 제 칠을 가림 ' + i);
+});
+
+test('라벨 자리 — 자료 숫자 라벨(home)은 제자리, 겹치는 것만 비킨다 · 태풍 라벨(side)은 점 옆에', () => {
+  const { api } = app(), H = (x, y) => ({ pts: [[x, y, 1]], w: 100, h: 60, leader: false, home: [x, y] }), P = (x, y) => ({ pts: [[x, y, 1]], w: 200, h: 60, leader: true, side: true });
+  const a = api.labelPlace([H(300, 300), H(320, 330), H(900, 500)], [], [], 1920, 1080); assert.deepEqual([a[2].x, a[2].y], [900, 500]);
+  const moved = [a[0], a[1]].map((p, i) => Math.hypot(p.x - [300, 320][i], p.y - [300, 330][i])); assert.ok(moved.every((d) => d < 140) && (Math.abs(a[0].x - a[1].x) >= 100 || Math.abs(a[0].y - a[1].y) >= 60), JSON.stringify(a));
+  const cl = { ...H(400, 300), clear: true }, dots = Array.from({ length: 12 }, (_, i) => [400, 200 + i * 20, 1000]); assert.ok(Math.abs(api.labelPlace([cl], [], dots, 1920, 1080)[0].x - 400) >= 50, '선을 덮지 않게(clear)'); assert.equal(api.labelPlace([H(400, 300)], [], dots, 1920, 1080)[0].x, 400);
+  const path = Array.from({ length: 40 }, (_, i) => [900, 200 + i * 15, 1000]), b = api.labelPlace([P(900, 300), P(900, 500), P(900, 700)], [], path, 1920, 1080);
+  b.forEach((p) => assert.ok(Math.abs(p.x - 900) >= 100, '길을 덮지 않고 옆에 ' + JSON.stringify(p)));
+});
+
+test('태풍 — 날짜 읽기·기간·라벨 간격·이름 맞추기', () => {
+  const { api } = app({ typhoonDateTimeKST: (t) => t });
+  assert.equal(api.llmDay('2022-09-03', 'from'), '2022-09-03'); assert.equal(api.llmDay('2022.9.3 9:00', 'from'), '2022-09-03T09:00'); assert.equal(api.llmDay('2022년 9월 3일', 'from'), '2022-09-03');
+  for (const v of ['9월 3일', '2022-02-30', '2022-13-01', '어제', '']) assert.throws(() => api.llmDay(v, 'from'), /from 은/, v);
+  assert.throws(() => api.llmSpan({ from: '2022-09-06', to: '2022-09-03' }), /뒤예요/); assert.equal(JSON.stringify(api.llmSpan({ from: '2022-09-03', to: '2022-09-03' })), '{"from":"2022-09-03","to":"2022-09-03"}');
+  const vis = []; for (let d = 3; d <= 5; d++) for (let h = 3; h < 24; h += 3) vis.push({ i: vis.length, t: `2022-09-0${d}T${String(h).padStart(2, '0')}:00` });
+  const at = (e) => api.llmLabelIdx(vis, e).map((i) => vis[i].t.slice(8, 13)).join(' ');
+  assert.equal(at('day'), '03T09 04T09 05T09'); assert.equal(at('ends'), '03T03 05T21'); assert.equal(at('none'), ''); assert.equal(at('12h'), '03T09 03T21 04T09 04T21 05T09 05T21'); assert.equal(at('6h').split(' ').length, 12);
+  assert.equal(api.llmLabelIdx([{ i: 7, t: '2022-09-03T21:00' }], 'day').join(), '7', '오전 자료가 없는 날은 있는 것으로');
+  assert.equal(api.llmTypKey('제11호 태풍 힌남노'), '힌남노'); assert.equal(api.llmTypKey('HINNAMNOR (JTWC 12W)'), 'hinnamnorjtwc12w');
+  const L = [{ tno: '11', name: '제11호 태풍 힌남노' }, { tno: '12', name: '제12호 태풍 무이파' }, { tno: '3', name: '제3호 열대저압부', td: true }];
+  assert.equal(api.llmTypPick(L, null), null, '여럿이면 되묻는다'); assert.equal(api.llmTypPick(L.slice(1), null)[0].tno, '12', '태풍이 하나면 그것'); assert.equal(api.llmTypPick(L, { name: '힌남노' })[0].tno, '11'); assert.equal(api.llmTypPick(L, { number: 12 })[0].tno, '12'); assert.equal(api.llmTypPick(L, { name: '매미' }), null);
+  assert.deepEqual(['서울', '강원 고성', '수원시', '세종특별자치시', '경기/광주시', '구리시'].map(api.llmCityName), ['서울', '강원 고성', '수원', '세종', '광주', '구리']);
+  const ids = ['강원/춘천시', '강원/고성군', '경남/고성군', '경기/수원시'], nm = (...l) => { const x = l.map(([i, name]) => ({ ids: [i], name })); api.llmShortNames(x, ids); return x.map((v) => v.name).join(); };
+  assert.equal(nm(['강원/춘천시', '강원 춘천'], ['강원/고성군', '강원 고성']), '춘천,고성', '한 도만이면 도 이름을 뗀다'); assert.equal(nm(['강원/춘천시', '강원 춘천'], ['경기/수원시', '수원'], ['강원/고성군', '강원 고성']), '춘천,수원,강원 고성', '다른 도에도 있는 이름은 둔다'); assert.equal(nm(['강원/고성군', '강원 고성'], ['경남/고성군', '경남 고성']), '강원 고성,경남 고성');
+});
+
+test('새 명령 약속 — 지난 발표·여러 태풍·기관은 까닭을 말하며 거절, 태풍 아닌 지도에서는 안내', async () => {
+  const c = app({ apiKey: () => 'k', pingHelper: async () => ({ up: true }), isTyphoon: () => false, isTyphoonCompare: () => false }), CM = c.api.LLM_CMDS, no = (n, a, re) => assert.rejects(async () => CM[n](a), re);
+  await no('load_typhoon', { typhoons: [{ name: '힌남노' }, { name: '매미' }] }, /compare: true/); await no('load_typhoon', { sources: ['kma', 'jma'] }, /compare: true/); await no('load_typhoon', { sources: ['cwa'] }, /모르는 기관/);
+  await no('load_typhoon', { sources: ['jma'], issued_at: '2022-09-04' }, /기상청 자료만/); await no('load_typhoon', { from: '2022-09-06', to: '2022-09-01' }, /뒤예요/); await no('edit_typhoon', { labels: 'day' }, /load_typhoon/); await no('filter_warnings', { only: ['한파'] }, /load_warnings/);
+  await no('zoom_map', {}, /하나를 주세요/); await no('set_look', {}, /하나를 주세요/); assert.equal(c.undoStack.length, 0, '거절하면 되돌리기 칸도 안 쌓는다');
+  c.apiKey = () => ''; await no('find_typhoons', {}, /API 설정/); c.apiKey = () => 'k'; c.pingHelper = async () => ({ up: false }); await no('find_typhoons', {}, /껐다 켜/);
 });
 
 test('실행 — 되돌리기 한 칸으로 묶기, 한 번에 하나, 렌더 중·그리는 중이면 거절, 없는 이름·오류는 글로', async () => {

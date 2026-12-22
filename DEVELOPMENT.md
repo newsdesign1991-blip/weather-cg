@@ -26,7 +26,7 @@
 
 | 층 | 무엇 | 비고 |
 |---|---|---|
-| 화면·로직 | 바닐라 JS + SVG + Canvas/WebGL | 빌드 도구·프레임워크·npm 의존성 없음. `index.html`이 `js/*.js` 53개를 `<script>` 태그 순서대로 읽는 **클래식 스크립트**(모듈 아님) |
+| 화면·로직 | 바닐라 JS + SVG + Canvas/WebGL | 빌드 도구·프레임워크·npm 의존성 없음. `index.html`이 `js/*.js` 54개를 `<script>` 태그 순서대로 읽는 **클래식 스크립트**(모듈 아님) |
 | 상태 | 전역 객체 `S` 하나 | 되돌리기·불러오기 때 `S`를 **통째로 교체**한다 → 핸들러에서 `S.x`를 미리 붙잡아 두면 안 된다. 자동 저장(localStorage)도 `S`를 저장 |
 | 지도 데이터 | 루트의 `map-data.js`·`region-map-data.js`·`seoul-map-data.js`·`typhoon-*.js` 등 | **구워 둔 생성물**(`window.X = …`)이다. 손으로 고치지 말고 `build/`·`tools/build-data-maps.cjs`로 다시 굽는다 |
 | 데스크톱 껍데기 | `desktop/` (Electron 44) | `app://weathercg`로 상위 폴더를 그대로 띄우고, preload가 `window.wcgDesktop`을 노출. 메인 프로세스가 자료 받기(`data-fetch.js`)·JTWC·타일 캐시·업데이트 담당 |

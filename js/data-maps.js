@@ -562,15 +562,17 @@ function dataZoneCenter(id) {
 // 자료 라벨은 b.data = 지도 키 표시가 붙어 다시 불러오면 바뀐다. 손으로 만든 라벨·통보문 라벨은 안 건드린다. 반환 = 만든 수.
 function dataMakeLabels(st, items) {
   S.labels = (S.labels || []).filter((b) => b.data !== st);
-  let n = 0;
   if (S.style !== st) return 0;
+  const made = [];
   for (const it of items || []) {
     const c = dataZoneCenter(it.id); if (!c) continue;
-    S.labels.push(newLabel({ txt: String(it.txt), title: it.title || '', x: c.x, y: c.y, fill: it.fill, txtCol: dataLabelTxtCol(it.fill), data: st,
-      size: 26, padX: 10, padY: 6, titleRatio: 0.7 }));
-    n++;
+    const b = newLabel({ txt: String(it.txt), title: it.title || '', x: c.x, y: c.y, fill: it.fill, txtCol: dataLabelTxtCol(it.fill), data: st,
+      size: 26, padX: 10, padY: 6, titleRatio: 0.7 });
+    S.labels.push(b); made.push({ b, ids: [it.id], home: [c.x, c.y] });
   }
-  return n;
+  // 구역 가운데가 원칙이고, 서로·제목과 겹치는 것만 옆으로 비킨다(12-22 — 권역이 붙어 있는 서울·부산·대전이 이웃 라벨에 가려졌다)
+  if (made.length) { renderLabels(); labelAutoPlace(made, []); }
+  return made.length;
 }
 // 지도를 바꿀 때(setStyle) 자료 라벨을 맡겨 둔다 — 라벨(S.labels)은 지도 종류 사이에 같이 쓰는 '내용'이라, 생활기상 지도의 자외선 라벨이
 // 미세먼지 지도에 따라오면 '다른 구분으로 옮겨 칠하기'가 된다. 떠나는 지도의 자료 라벨은 S.dataByStyle[그 지도].labelsAway 에 두고,

@@ -297,6 +297,86 @@ function autoLabels() {
   status(`라벨 ${added.length}개 만듦 — 내용을 채우세요`, true);
 }
 
+// ===================== 라벨 자리 잡기(12-22) =====================
+// 구역들의 실제 모양을 점으로 — [[x, y, 넓이]] (화면 좌표). 본토에 있으면 본토 조각만, 섬 상자에만 있으면 그 조각
+function labelZonePts(ids) {
+  const inv = svg.getScreenCTM().inverse(), out = [];
+  for (const id of ids) {
+    const all = zoneEls.get(id) || [], use = all.some((v) => !v.inset) ? all.filter((v) => !v.inset) : all;
+    for (const { el: e } of use) {
+      const b = e.getBBox(); if (!b.width || !b.height) continue;
+      const m = inv.multiply(e.getScreenCTM()), k = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1, n = Math.max(3, Math.min(20, Math.ceil(Math.max(b.width, b.height) * k / 12)));
+      const w = b.width * b.height * k * k / (n * n), p = svg.createSVGPoint();
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        p.x = b.x + (i + 0.5) * b.width / n; p.y = b.y + (j + 0.5) * b.height / n;
+        if (e.isPointInFill && !e.isPointInFill(p)) continue;
+        const q = p.matrixTransform(m); out.push([q.x, q.y, w]);
+      }
+    }
+  }
+  return out;
+}
+// 라벨 자리 고르기(순수 함수). list = [{ pts, w, h, leader, home, side }], hard = 비켜야 할 상자(제목·범례·있던 라벨), busy = 라벨을 안 다는 다른 칠의 점 → 각 { x, y, ax, ay }(ax·ay = 구역 안의 한 점).
+// 상자 라벨은 자기 칠에 조금 걸쳐 어느 곳인지 보이게, 지시선 라벨은 칠 밖에. 다른 라벨·제목과 안 겹치고, 남의 칠은 덜 가리게.
+// home([x, y])이 있으면 그 자리가 원칙 — 다른 라벨·제목과 겹칠 때만 가장 가까운 빈 곳으로 비킨다(자료 숫자 라벨 · clear 면 busy(경로 선)도 덮지 않게).
+// side = 지시선이 상자의 왼·오른쪽 가운데에 붙는 라벨(태풍) — 점의 바로 위아래보다 옆에
+function labelPlace(list, hard, busy, W, H) {
+  const box = (x, y, v, g) => ({ x0: x - v.w / 2 - g, y0: y - v.h / 2 - g, x1: x + v.w / 2 + g, y1: y + v.h / 2 + g });
+  const over = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  const sumIn = (pts, r) => { let s = 0; for (const p of pts) if (p[0] > r.x0 && p[0] < r.x1 && p[1] > r.y0 && p[1] < r.y1) s += p[2]; return s; };
+  const cuts = (ax, ay, bx, by, r) => { for (let i = 1; i < 12; i++) { const x = ax + (bx - ax) * i / 12, y = ay + (by - ay) * i / 12; if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return true; } return false; };
+  const cross = (a, b, c, d) => { const s = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0; };
+  const L = list.map((v) => {
+    let sx = 0, sy = 0, s = 0; for (const [x, y, w] of v.pts) { sx += x * w; sy += y * w; s += w; }
+    const cx = sx / s, cy = sy / s; let a = v.pts[0], d = Infinity; for (const p of v.pts) { const q = Math.hypot(p[0] - cx, p[1] - cy); if (q < d) { d = q; a = p; } }
+    const xs = v.pts.map((p) => p[0]), ys = v.pts.map((p) => p[1]);
+    return { ...v, area: s, cx, cy, ax: a[0], ay: a[1], b: { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }, at: null };
+  });
+  const order = L.map((_, i) => i).sort((i, j) => L[i].area - L[j].area);
+  for (let pass = 0; pass < 3; pass++) for (const i of order) {
+    const v = L[i], A = v.w * v.h, ex = v.leader ? v.w / 2 + 170 : v.w / 2, ey = v.leader ? v.h / 2 + 150 : v.h / 2, M = 16, step = Math.max(8, Math.min(v.w, v.h) / 5);
+    const reach = { x0: v.b.x0 - ex - v.w / 2, y0: v.b.y0 - ey - v.h / 2, x1: v.b.x1 + ex + v.w / 2, y1: v.b.y1 + ey + v.h / 2 };
+    const near = v.home ? [] : L.filter((o) => o !== v).map((o) => o.pts).concat([busy]).flatMap((ps) => ps.filter((p) => p[0] > reach.x0 && p[0] < reach.x1 && p[1] > reach.y0 && p[1] < reach.y1));
+    const rest = L.filter((o) => o !== v && o.at), walls = hard.concat(rest.map((o) => box(o.at.x, o.at.y, o, 0)));
+    const lim = (x, a, b) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, x))), want = Math.min(0.22, 0.45 * v.area / A);
+    const line = (a, b) => { const o = []; for (let t = a; t <= b; t += step) o.push(t); return o; }, around = (m, n) => Array.from({ length: 2 * n + 1 }, (_, k) => m + (k - n) * step);
+    const Xs = v.home ? around(v.home[0], 24) : line(v.b.x0 - ex, v.b.x1 + ex), Ys = v.home ? around(v.home[1], 24) : line(v.b.y0 - ey, v.b.y1 + ey);
+    let best = null;
+    for (const y0 of Ys) for (const x0 of Xs) {
+      const x = lim(x0, v.w / 2 + M, W - v.w / 2 - M), y = lim(y0, v.h / 2 + M, H - v.h / 2 - M), r = box(x, y, v, 0), rg = box(x, y, v, 7);
+      let c = 0; for (const w of walls) { const o = over(rg, w); if (o) c += 40 + 40 * o / A; }
+      if (best && c >= best.c) continue;
+      if (v.home) { c += Math.hypot(x - v.home[0], y - v.home[1]) / v.h + (v.clear ? 1.5 * sumIn(busy, r) / 1000 : 0); if (!best || c < best.c) best = { c, x, y }; continue; }
+      const own = sumIn(v.pts, r), far = Math.hypot(x - v.cx, y - v.cy) / 200;
+      c += 5 * sumIn(near, r) / A + (v.leader ? 6 * own / v.area + 1.2 * far : 2.2 * own / v.area + 6 * Math.max(0, want - own / A) / want + 0.5 * far);
+      if (v.leader) c += 2.5 * Math.max(0, 1 - Math.hypot(Math.max(r.x0 - v.ax, 0, v.ax - r.x1), Math.max(r.y0 - v.ay, 0, v.ay - r.y1)) / 60);   // 선이 보일 만큼 띄운다
+      if (v.side) c += 2.5 * Math.max(0, 1 - Math.max(0, Math.abs(x - v.ax) - v.w / 2) / 40) + 0.8 * far;
+      if (v.leader) for (const w of walls) if (cuts(v.ax, v.ay, x, y, w)) c += 6;
+      if (v.leader) for (const o of rest) if (o.leader && cross([v.ax, v.ay], [x, y], [o.ax, o.ay], [o.at.x, o.at.y])) c += 4;
+      for (const o of rest) if (o.leader && cuts(o.ax, o.ay, o.at.x, o.at.y, rg)) c += 6;
+      if (!best || c < best.c) best = { c, x, y };
+    }
+    v.at = best;
+  }
+  return L.map((v) => ({ x: Math.round(v.at.x), y: Math.round(v.at.y), ax: Math.round(v.ax), ay: Math.round(v.ay) }));
+}
+// 방금 만든 라벨들(이미 화면에 그려져 있어야 크기를 잰다)을 겹치지 않는 자리로 — added = [{ b(라벨), ids(구역) 또는 pts(점), leader, home }], busyIds = 라벨을 안 다는 다른 칠.
+// 비켜야 할 것 = 제목·범례·그 밖의 라벨. leader 를 안 주면 라벨보다 훨씬 작은 구역(동)만 지시선. b.x·b.y(지시선이면 ax·ay·style 도)를 고친다 — 다시 그리기는 부르는 쪽
+function labelAutoPlace(added, busyIds, more) {
+  const isNew = new Set(added.map((v) => v.b.id)), hard = [...(more || [])];
+  if (!isTyphoon()) for (const t of S.texts || []) if (!t.off && String(t.txt || '').trim()) { const r = itemRect('text', t.id); if (r) hard.push(r); }
+  for (const b of labelList()) if (!b.off && !isNew.has(b.id)) { const r = itemRect('label', b.id); if (r) hard.push(r); }
+  const lg = svg.querySelector('#L_legend g[data-kind="legend"]'); if (lg) { const r = zoneRectRoot(lg); if (r.x1 > r.x0) hard.push(r); }
+  const items = added.map((v) => {
+    const r = itemRect('label', v.b.id) || { x0: 0, y0: 0, x1: 160, y1: 60 }, pts = v.pts || labelZonePts(v.ids), w = r.x1 - r.x0, h = r.y1 - r.y0, area = pts.reduce((s, p) => s + p[2], 0);
+    return { pts: pts.length ? pts : [[960, 540, 1]], w, h, home: v.home, side: v.side, leader: v.home ? false : v.leader == null ? area < w * h * 0.5 : v.leader === true };
+  });
+  labelPlace(items, hard, Array.isArray(busyIds) && Array.isArray(busyIds[0]) ? busyIds : labelZonePts(busyIds || []), 1920, 1080).forEach((p, i) => {
+    const { b } = added[i]; b.x = p.x; b.y = p.y;
+    if (items[i].leader && !isTyphoon()) { b.style = 'leader'; b.ax = p.ax; b.ay = p.ay; }
+  });
+}
+
 // ===================== 산 표시 =====================
 // 삼각형 하나. size = 밑변 폭, 높이는 그 0.78배.
 // 좌표계는 밑변 가운데가 (0,0)이라 산을 키워도 발끝이 제자리에 붙어 있는다.

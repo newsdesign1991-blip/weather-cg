@@ -170,47 +170,53 @@ function applyPickedTyphoon(whichList, idx, src) {
 }
 // 일본 기상청(JMA) 공개 JSON(bosai) — CORS 허용이라 브라우저가 직접 fetch(헬퍼 불필요).
 // 予報円(probabilityCircle)→r70(70% 확률반경), 暴風域(stormWarningArea)→r25(25m/s), 強風域(galeWarningArea)→r15(15m/s).
+// 활동 중인 태풍 전부를 앱의 목록 꼴로 — 활동 중인 것이 없으면 null, 하나도 못 읽으면 []
+async function jmaTyphoonList() {
+  const B = 'https://www.jma.go.jp/bosai/typhoon/data/';
+  const list = await (await fetch(B + 'targetTc.json', { cache: 'no-store' })).json();
+  if (!Array.isArray(list) || !list.length) return null;
+  const catWs = { TY: 35, STS: 28, TS: 20, TD: 12, LOW: 10 };
+  const utc12 = (v) => String((v && v.UTC) || '').replace(/\D/g, '').slice(0, 12);
+  const whichList = [];
+  for (const tc of list) {
+    const id = tc.tropicalCyclone; if (!id) continue;
+    let fc; try { fc = await (await fetch(B + id + '/forecast.json', { cache: 'no-store' })).json(); } catch (e) { continue; }
+    if (!Array.isArray(fc)) continue;
+    const title = fc.find((p) => p.part === 'title') || {};
+    const nm = (title.name && (title.name.en || title.name.jp)) || id;   // 영어 이름 우선(일본어 못 읽는 경우 대비)
+    const num = title.typhoonNumber || '';
+    const ws = catWs[tc.category] || 25;
+    const anal = fc.find((p) => p.part === 'Analysis' || (p.part && p.part.en === 'Analysis'));
+    const pts = [];
+    const tk = anal && anal.track && anal.track.typhoon;   // 과거 경로 폴리라인 [[lat,lon],…]
+    if (Array.isArray(tk) && tk.length > 1) {
+      const step = Math.max(1, Math.round(tk.length / 24));   // 선은 촘촘히(≈24점) 유지
+      let j = 0;   // 그 중 2개마다 1개꼴로 '전 발표' 아이콘(≈12개) — 선은 매끈, 아이콘은 과밀하지 않게
+      for (let i = 0; i < tk.length - 1; i += step) { const q = tk[i]; if (Array.isArray(q) && q.length >= 2) pts.push({ lon: q[1], lat: q[0], ws, r15: 0, r25: 0, r70: 0, tmef: '', label: '', fcst: false, noIcon: (j++ % 2 !== 0) }); }
+    }
+    if (anal && Array.isArray(anal.center)) { const atm = utc12(anal.validtime); pts.push({ lon: anal.center[1], lat: anal.center[0], ws, r15: jmaAreaRadKm(anal.galeWarningArea), r25: jmaAreaRadKm(anal.stormWarningArea), r70: 0, tmef: atm, label: atm ? fmtKST(atm) : '', fcst: false }); }   // 현재 지점도 시각 라벨(안 그러면 '오늘' 라벨이 '지점 N')
+    for (const p of fc) {
+      if (!Array.isArray(p.center) || !(p.advancedHours > 0)) continue;
+      const tmef = utc12(p.validtime);
+      // 예보는 촘촘한 3시간 근접점(+1~+19h)은 아이콘 숨기고(선만) 하루 간격(+22h 이상)만 아이콘 — 안 그러면 아이콘이 뭉친다.
+      pts.push({ lon: p.center[1], lat: p.center[0], ws, r15: jmaAreaRadKm(p.galeWarningArea), r25: jmaAreaRadKm(p.stormWarningArea), r70: (p.probabilityCircle ? Math.round((+p.probabilityCircle.radius || 0) / 1000) : 0), tmef, label: fmtKST(tmef), fcst: true, noIcon: !(p.advancedHours >= 22) });
+    }
+    if (pts.length < 2) continue;
+    whichList.push({ tno: num || id, name: nm + ' (JMA' + (num && /^\d+$/.test(num) ? ' 제' + num + '호' : '') + ')', td: tc.category === 'TD', points: pts });
+  }
+  return whichList;
+}
 async function fetchJma() {
   const state = S, style = curStyle(), request = ++typhoonPickSeq;
   const valid = () => request === typhoonPickSeq && S === state && curStyle() === style && isTyphoon();
-  const B = 'https://www.jma.go.jp/bosai/typhoon/data/';
   const btn = $('#typFetchJma'); if (btn) btn.disabled = true;
   // 작업 중 효과 — 태풍 없음·해석 실패·끊김이어도 finally에서 끄고, 그렸을 때만 도착 효과
   const fx = typBusyFx(btn, '#tycFetchJma'); let ok = false;
   fxBusy(fx, true, { lines: 3, maxMs: 120000 });
   status('일본 기상청(JMA) 불러오는 중…', true);
   try {
-    const list = await (await fetch(B + 'targetTc.json', { cache: 'no-store' })).json();
-    if (!Array.isArray(list) || !list.length) { status('JMA: 활동 중인 태풍이 없습니다', true); return; }
-    const catWs = { TY: 35, STS: 28, TS: 20, TD: 12, LOW: 10 };
-    const utc12 = (v) => String((v && v.UTC) || '').replace(/\D/g, '').slice(0, 12);
-    const whichList = [];
-    for (const tc of list) {
-      const id = tc.tropicalCyclone; if (!id) continue;
-      let fc; try { fc = await (await fetch(B + id + '/forecast.json', { cache: 'no-store' })).json(); } catch (e) { continue; }
-      if (!Array.isArray(fc)) continue;
-      const title = fc.find((p) => p.part === 'title') || {};
-      const nm = (title.name && (title.name.en || title.name.jp)) || id;   // 영어 이름 우선(일본어 못 읽는 경우 대비)
-      const num = title.typhoonNumber || '';
-      const ws = catWs[tc.category] || 25;
-      const anal = fc.find((p) => p.part === 'Analysis' || (p.part && p.part.en === 'Analysis'));
-      const pts = [];
-      const tk = anal && anal.track && anal.track.typhoon;   // 과거 경로 폴리라인 [[lat,lon],…]
-      if (Array.isArray(tk) && tk.length > 1) {
-        const step = Math.max(1, Math.round(tk.length / 24));   // 선은 촘촘히(≈24점) 유지
-        let j = 0;   // 그 중 2개마다 1개꼴로 '전 발표' 아이콘(≈12개) — 선은 매끈, 아이콘은 과밀하지 않게
-        for (let i = 0; i < tk.length - 1; i += step) { const q = tk[i]; if (Array.isArray(q) && q.length >= 2) pts.push({ lon: q[1], lat: q[0], ws, r15: 0, r25: 0, r70: 0, tmef: '', label: '', fcst: false, noIcon: (j++ % 2 !== 0) }); }
-      }
-      if (anal && Array.isArray(anal.center)) { const atm = utc12(anal.validtime); pts.push({ lon: anal.center[1], lat: anal.center[0], ws, r15: jmaAreaRadKm(anal.galeWarningArea), r25: jmaAreaRadKm(anal.stormWarningArea), r70: 0, tmef: atm, label: atm ? fmtKST(atm) : '', fcst: false }); }   // 현재 지점도 시각 라벨(안 그러면 '오늘' 라벨이 '지점 N')
-      for (const p of fc) {
-        if (!Array.isArray(p.center) || !(p.advancedHours > 0)) continue;
-        const tmef = utc12(p.validtime);
-        // 예보는 촘촘한 3시간 근접점(+1~+19h)은 아이콘 숨기고(선만) 하루 간격(+22h 이상)만 아이콘 — 안 그러면 아이콘이 뭉친다.
-        pts.push({ lon: p.center[1], lat: p.center[0], ws, r15: jmaAreaRadKm(p.galeWarningArea), r25: jmaAreaRadKm(p.stormWarningArea), r70: (p.probabilityCircle ? Math.round((+p.probabilityCircle.radius || 0) / 1000) : 0), tmef, label: fmtKST(tmef), fcst: true, noIcon: !(p.advancedHours >= 22) });
-      }
-      if (pts.length < 2) continue;
-      whichList.push({ tno: num || id, name: nm + ' (JMA' + (num && /^\d+$/.test(num) ? ' 제' + num + '호' : '') + ')', td: tc.category === 'TD', points: pts });
-    }
+    const whichList = await jmaTyphoonList();
+    if (!whichList) { status('JMA: 활동 중인 태풍이 없습니다', true); return; }
     if (!whichList.length) { status('JMA 자료를 해석하지 못했습니다', true); return; }
     fxBusy(fx, false);
     const idx = await chooseTyphoonFromList(whichList, '일본 기상청(JMA)', valid);
