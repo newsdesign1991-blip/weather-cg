@@ -447,9 +447,9 @@ Object.assign(LLM_CMDS, {
     if (a.mode == null && a.legend == null && a.legend_layout == null) throw new Error('mode·legend·legend_layout 중 하나를 주세요.');
     if (a.legend === false && S.style === 'typhoon') throw new Error('태풍 지도의 범례는 늘 보여요. 사용자가 앱의 [범례]에서 항목을 끌 수 있어요.');
     if (a.mode && (a.mode === 'light') !== !!S.cgLight) {
-      const old = JSON.parse(JSON.stringify({ texts: S.texts || [], map: S.map, insets: S.insets, on: S.legend && S.legend.on, horiz: S.legend && S.legend.horiz }));
+      const old = JSON.parse(JSON.stringify({ map: S.map, insets: S.insets, on: S.legend && S.legend.on, horiz: S.legend && S.legend.horiz }));
       setCgMode(a.mode === 'light');
-      llmKeepWords(old.texts, S.texts); S.map = old.map; if (old.insets) S.insets = old.insets;   // 글자·지도 크기는 지금 것(라벨 자리도 그대로 맞는다)
+      S.map = old.map; if (old.insets) S.insets = old.insets;   // 지도 크기도 지금 것(라벨 자리도 그대로 맞는다) — 제목 글자는 setCgMode 가 지킨다
       if (S.legend) { S.legend.on = old.on; S.legend.horiz = old.horiz; }
       renderAll(); syncPanelFromState();
     }

@@ -15,7 +15,8 @@ const LAB = read('js/labels-mountains.js'), TYC = read('js/typhoon-core.js');
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
 const PLACE = cut(LAB, '// ===================== 라벨 자리 잡기', '// ===================== 산 표시');   // 라벨 자리 고르기(labelPlace)
 const DATES = cut(TYC, 'const _typRangeNorm =', '\n') + '\n';
-const SRC = read('js/llm-link.js') + '\n' + read('js/llm-map.js').replace("'use strict';", '') + '\n' + PLACE + DATES;
+const WORDS = cut(read('js/presets.js'), 'function keepTitleWords(', '// VF 제목 바');   // 제목 글자 지키기 — 앱의 [밝은 모드] 단추도 같이 쓴다
+const SRC = read('js/llm-link.js') + '\n' + read('js/llm-map.js').replace("'use strict';", '') + '\n' + PLACE + DATES + WORDS;
 
 // 앱의 나머지는 가짜로 — 이 파일이 하는 일만 본다
 function app(more) {
@@ -26,7 +27,7 @@ function app(more) {
     startScreenOn: () => false, closeBusyWhat: () => '', painting: false, brushStroke: null, animPlaying: false, animT: null, updateUndoBtns: () => log.push('btns'),
     TA_DATE_RE: /^(오늘|내일|모레|\d+일)/, AUTO_TITLE_RE: /강수량|기온|적설/, AUTO_UNIT_RE: /^단위/, pushUndo: () => undoStack.push({ n: undoStack.length }), renderTexts: () => log.push('texts'), refreshPanel: () => {}, log, ...more,
   };
-  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, llmZones, llmTextOf, llmLabelGroups, llmInk, labelPlace, llmDay, llmSpan, llmLabelIdx, llmTypKey, llmTypPick, llmTypMeets, llmCityName, llmShortNames, llmKeepWords };', c);
+  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, llmZones, llmTextOf, llmLabelGroups, llmInk, labelPlace, llmDay, llmSpan, llmLabelIdx, llmTypKey, llmTypPick, llmTypMeets, llmCityName, llmShortNames, keepTitleWords };', c);
   return c;
 }
 const Z = (id, sido, zone, gu) => ({ id, sido, zone, ...(gu ? { gu } : {}) });
@@ -141,10 +142,23 @@ test('새 명령 약속 — 지난 발표·여러 태풍·기관은 까닭을 �
 test('밝기·CG 종류를 바꿔도 제목 글자는 지금 것 — 모양은 새 배치, 한 줄 배치(VF)는 이어 붙이고 단위 꼴을 맞춘다', () => {
   const { api } = app(), T3 = (a, b, c, m) => [{ id: 't1', txt: a, x: m }, { id: 't2', txt: b, x: m }, { id: 't3', txt: c, x: m }], show = (l) => l.map((t) => (t.off ? '(숨김)' : t.txt)).join(' | ');
   const old = T3('23일', '낮 최고기온', '단위 : ℃', 1), light = T3('내일~모레', '예상 강수량', '단위 : mm', 2); light[1].runs = [1];
-  api.llmKeepWords(old, light); assert.equal(show(light), '23일 | 낮 최고기온 | 단위 : ℃'); assert.ok(light.every((t) => t.x === 2) && !light[1].runs, '자리는 새 배치');
-  const vf = [{ id: 't1', txt: '주말 예상 강수량' }, { id: 't3', txt: 'mm' }]; api.llmKeepWords(old, vf); assert.equal(show(vf), '23일 낮 최고기온 | ℃');
-  const back = T3('내일~모레', '예상 강수량', '단위 : mm', 3); api.llmKeepWords(vf, back); assert.equal(show(back), '23일 낮 최고기온 | (숨김) | 단위 : ℃');
-  const hid = T3('가', '나', '다', 4); api.llmKeepWords([{ ...old[0], off: 1 }, old[1], old[2], { id: 'x9', txt: '사용자가 더한 줄', x: 7 }], hid); assert.equal(show(hid), '(숨김) | 낮 최고기온 | 단위 : ℃ | 사용자가 더한 줄');
+  api.keepTitleWords(old, light); assert.equal(show(light), '23일 | 낮 최고기온 | 단위 : ℃'); assert.ok(light.every((t) => t.x === 2) && !light[1].runs, '자리는 새 배치');
+  const vf = [{ id: 't1', txt: '주말 예상 강수량' }, { id: 't3', txt: 'mm' }]; api.keepTitleWords(old, vf); assert.equal(show(vf), '23일 낮 최고기온 | ℃');
+  const back = T3('내일~모레', '예상 강수량', '단위 : mm', 3); api.keepTitleWords(vf, back); assert.equal(show(back), '23일 낮 최고기온 | (숨김) | 단위 : ℃');
+  const hid = T3('가', '나', '다', 4); api.keepTitleWords([{ ...old[0], off: 1 }, old[1], old[2], { id: 'x9', txt: '사용자가 더한 줄', x: 7 }], hid); assert.equal(show(hid), '(숨김) | 낮 최고기온 | 단위 : ℃ | 사용자가 더한 줄');
+});
+
+test('앱의 [밝은 모드]·[어두운 모드] 단추 — 제목 글자는 그대로, 더한 줄도 남고 글자색은 새 모드 것, 되돌리기 한 칸', () => {
+  const MODE = cut(read('js/panels.js'), 'function setCgMode(light) {', 'function markCgMode()'), calls = [];
+  const T3 = (a, b, c, col) => [{ id: 't1', txt: a, col }, { id: 't2', txt: b, col }, { id: 't3', txt: c, col }], S = { res: '1920x1080', texts: [...T3('23일', '낮 최고기온', '단위 : ℃', '#FFFFFF'), { id: 'x9', txt: '서울·경기', col: '#FFFFFF' }] };
+  let saved = true; const c = { S, status: () => {}, markCgMode: () => {}, buildBgBtns: () => {}, renderAll: () => calls.push('all'), renderTexts: () => calls.push('texts'), syncPanelFromState: () => calls.push('panel'), itemRect: () => null, pushUndo: () => calls.push('undo'),
+    applyCgDefaults: (l) => { S.cgLight = l; for (const t of S.texts) t.col = l ? '#071251' : '#FFFFFF'; },
+    applyPreset: () => { if (!saved) return false; S.texts = T3('내일~모레', '예상 강수량', '단위 : mm', S.cgLight ? '#071251' : '#FFFFFF'); return true; } };
+  vm.createContext(c); vm.runInContext(WORDS + MODE + '\n;this.go = setCgMode;', c);
+  const show = () => S.texts.map((t) => t.txt + t.col).join(' ');
+  c.go(true); assert.equal(show(), '23일#071251 낮 최고기온#071251 단위 : ℃#071251 서울·경기#071251'); assert.deepEqual(calls, ['undo', 'texts', 'panel'], '글자를 되돌린 뒤 화면·왼쪽 칸을 맞춘다');
+  c.go(false); assert.equal(show(), '23일#FFFFFF 낮 최고기온#FFFFFF 단위 : ℃#FFFFFF 서울·경기#FFFFFF');
+  saved = false; c.go(true); assert.ok(/^23일#071251 낮 최고기온/.test(show()), '저장된 배치가 없을 때도');
 });
 
 test('실행 — 되돌리기 한 칸으로 묶기, 한 번에 하나, 렌더 중·그리는 중이면 거절, 없는 이름·오류는 글로', async () => {

@@ -42,6 +42,33 @@ function mergeTextPos(dstArr, srcArr) {
     return c;
   });
 }
+// 밝기·CG 종류를 바꾸면 앱은 그 배치를 통째로 불러와 거기 적힌 예시 제목('내일~모레 예상 강수량')까지 가져온다 → 기온 지도에 강수량 제목이 붙었다(12-22).
+// 글자는 지금 것을 지키고 모양·자리만 새 배치 것으로. old = 바꾸기 전 글줄, cur = 새 글줄(고친다). 짝 없는 새 줄은 숨기고, 제목이 한 줄인 배치(VF)면 둘째 줄을 첫 줄에 잇는다
+function keepTitleWords(old, cur) {
+  const at = new Map(cur.map((t) => [t.id, t])), UNIT = /^(mm|cm|℃|%|m\/s|등급)/;
+  for (const o of old) {
+    const t = at.get(o.id); let w = String(o.txt || '');
+    if (!t) {
+      const one = o.id === 't2' && cur.find((x) => x.id === 't1');
+      if (o.off || !w.trim()) continue;
+      if (one) one.txt = [one.off ? '' : one.txt.trim(), w.trim()].filter(Boolean).join(' '), delete one.off; else cur.push(JSON.parse(JSON.stringify(o)));
+      continue;
+    }
+    at.delete(o.id);
+    if (/^단위/.test(w) && UNIT.test(t.txt)) w = w.replace(/^단위\s*:?\s*/, ''); else if (UNIT.test(w) && /^단위/.test(t.txt)) w = '단위 : ' + w;
+    if (t.txt !== w) { t.txt = w; delete t.runs; }
+    if (o.off) t.off = 1; else delete t.off;
+    if (o.autoBlank) t.autoBlank = 1; else delete t.autoBlank;
+  }
+  for (const t of at.values()) t.off = 1;
+}
+// VF 는 단위가 제목 바로 오른쪽 같은 줄이라 제목이 길어지면 겹친다 → 겹칠 때만 제목 끝 뒤로
+function titleUnitAside() {
+  if (S.res !== '1920x1080-vf') return;
+  const t1 = S.texts.find((t) => t.id === 't1' && !t.off), t3 = S.texts.find((t) => t.id === 't3' && !t.off), a = t1 && itemRect('text', 't1'), b = t3 && itemRect('text', 't3');
+  if (!a || !b || !(b.x0 < a.x1 + 6 && a.x0 < b.x1 && b.y0 < a.y1 && a.y0 < b.y1)) return;
+  t3.x = Math.round(t3.x + a.x1 + 14 - b.x0); renderTexts();
+}
 // VF 제목 바: 위치·크기·on은 src(옮겨오는 쪽)에서, 그림자(농도/번짐/거리)는 dst(그 모드) 것을 유지.
 function mergeVfBar(dst, src) {
   if (!src) return dst;
