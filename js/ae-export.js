@@ -393,8 +393,8 @@ function aeBlindMtnSpan(m, tracks) {
   if (ft) return span(ft);
   if (Object.values(fills()).some((c) => String(c || '').toUpperCase() === U)) return null;
   let best = null;
-  for (const o of (S.mtns || [])) {
-    if (o.off || String(o.col || '').toUpperCase() !== U) continue;
+  for (const o of shownMtns()) {
+    if (String(o.col || '').toUpperCase() !== U) continue;
     const sp = span(tracks.find((x) => x.kind === 'mtn' && x.key === o.id));
     if (sp && (!best || sp[1] > best[1] || (sp[1] === best[1] && sp[0] > best[0]))) best = sp;
   }
@@ -641,7 +641,7 @@ async function sendToAE() {
             if (!cam) addImg('경계선', await aeLinesBlob());
             else { addImg('경계선', await aeLinesBlob('move', mvOpt()), null, mvX()); if (ins.lines) addImg('경계선_인셋', await aeLinesBlob('fix'), null, fixX); }
           } else if (L.sub === 'mtnBase') {   // 바탕색 산 — 항상 보임(정적). 색칠처럼 모양은 처음부터.
-            const ms = (S.mtns || []).filter((m) => !m.off);
+            const ms = shownMtns();
             if (!cam) addImg('산(바탕)', await aeMtnBlob(true));
             else {
               const free = new Set(ms.filter((m) => !m.anchor).map((m) => m.id));

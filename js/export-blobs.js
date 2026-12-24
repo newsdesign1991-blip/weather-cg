@@ -220,7 +220,7 @@ function exportWhyNot(key) {
     case 'lines': return typh ? noTy : ((S.sggOn || S.realOn || S.sidoOn) ? '' : '경계선을 모두 꺼 두었어요');
     case 'sidoline': return typh ? noTy : (S.sidoOn ? '' : '시·도 경계를 꺼 두었어요');
     case 'labels': return typh ? '태풍 라벨은 태풍 경로에 들어가요' : (S.labels.some((b) => !b.off) ? '' : '수치 라벨이 없어요');
-    case 'mtn': return typh ? noTy : ((S.mtns || []).some((m) => !m.off) ? '' : '산 표시가 없어요');
+    case 'mtn': return typh ? noTy : (shownMtns().length ? '' : '산 표시가 없어요');
     case 'legend': return exportLayerInk('L_legend') ? '' : '범례를 꺼 두었어요';
     case 'title': return exportLayerInk('L_title') ? '' : '제목 글자가 없어요';
     case 'vfbar': return S.res !== '1920x1080-vf' ? '노말 VF에서만 있어요' : (exportLayerInk('L_vfBar') ? '' : 'VF 제목 바를 꺼 두었어요');

@@ -311,6 +311,7 @@ function setStyle(name) {
   const enteringTyphoon = isTyphoon(name) && !isTyphoon(S.style);
   const prevStyle = S.style;
   S.style = name;
+  sel = sel.filter((s) => s.kind !== 'mtn' || mtnHere(itemOf(s) || {}));   // 새 지도에 자리가 없는 산은 선택에서도 뺀다 — 안 보이는 채 화살표·Delete 를 받지 않게
   if (typeof dataLabelsSwap === 'function') dataLabelsSwap(prevStyle, name);   // 자료 라벨은 자기 지도에만(떠나는 지도 것은 맡겨 두고, 들어가는 지도 것은 되돌림 — js/data-maps.js)
   if (isTyphoon(name)) { initTyphoonData(); applyTyphoonStyle(); (S.legend ||= {}).on = (MAP.styles[name] && MAP.styles[name].compare) ? 0 : 1; }   // 단일 태풍은 범례 기본 표시, 비교 지도는 기본 숨김(토글로 켬)
   updateAutoPaintSecs();
@@ -340,7 +341,7 @@ function setStyle(name) {
     if (enteringTyphoon) setTyphoonDefaultView();   // 태풍 첫 진입 — 광역이 화면에 들어오게
     if (name === 'seoul') setSeoulDefaultView();     // 서울 첫 진입 — 서울이 화면에 꽉 차게
     applyVfDefaults();   // VF면 라벨·산 기본크기(92%·70%)
-    renderAll();
+    refreshPanel(); renderAll();   // 산 목록도 새 지도 기준으로(서울이면 고정 산이 빠진다)
     status(`${cardLabelOf(name)} — 이 배치는 아직 저장 안 됨`);
     return;
   }

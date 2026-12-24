@@ -436,7 +436,7 @@ function labelsFollowMap(f0) {
 }
 // 앵커 -> 현재 지도 기준 캔버스 좌표
 function mtnAnchorXY(m) {
-  if (!m.anchor) return { x: m.x, y: m.y };
+  if (!m.anchor || !mtnHere(m)) return { x: m.x, y: m.y };
   if (m.anchor.inset) {
     const c = S.insets[m.anchor.inset];
     // 밑변이 섬 한가운데보다 살짝 아래로 오게 (한라산이 섬 중앙에 자연스럽게 앉도록)
@@ -449,6 +449,7 @@ function mtnAnchorXY(m) {
   return { x: m.x, y: m.y };
 }
 function addMtnPreset(preset) {
+  if (isSeoul()) { status(`${preset.label} 산은 서울 지도에 자리가 없습니다 — '직접 추가'를 쓰세요`, true); return; }
   pushUndo();
   const added = [];
   for (const anc of preset.anchors) {
@@ -486,8 +487,7 @@ function renderMtns() {
   const L = $('#L_mtn');
   L.textContent = '';
   const k = mtnK();
-  for (const m of (S.mtns ||= [])) {
-    if (m.off) continue;
+  for (const m of shownMtns()) {
     if (m.anchor) { const a = mtnAnchorXY(m); m.x = a.x; m.y = a.y; } // 앵커면 현재 지도 기준으로 위치 갱신 (지도 따라가기)
     const g = el('g', { class: 'drag', 'data-kind': 'mtn', 'data-id': m.id, transform: `translate(${m.x} ${m.y})` });
     const size = m.size * k;   // 전체 산 크기(%) 반영 — 제자리에서 커지고 작아진다

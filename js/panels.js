@@ -314,7 +314,7 @@ function buildLabelList() {
 function buildMtnList() {
   const L = $('#mtnList');
   L.textContent = '';
-  const list = (S.mtns ||= []);
+  const list = (S.mtns ||= []).filter(mtnHere);
   if (!list.length) L.innerHTML = '<div class="empty">산 표시가 없습니다</div>';
   for (const m of list) {
     const d = document.createElement('div');
