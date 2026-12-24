@@ -101,7 +101,11 @@
   /* AI 연결 묶음(js/llm-link.js llmMenuHTML, 12-21) — 앱 업데이트 카드와 같은 판 위에 스위치 + 상태 알약 */
   .llmBox .llmSw { margin: 0; gap: 8px; font-size: 13px; font-weight: 700; color: var(--on-surface); }
   .llmBox .llmSw .updPill { margin-left: 0; font-style: normal; }
-  .llmReg { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .llmReg { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+  .llmFirst { margin-top: 8px; max-height: 190px; overflow: auto; padding: 10px 12px; border-radius: 10px; background: var(--surface-c); color: var(--on-surface); font-size: 11.5px; line-height: 1.6; white-space: pre-wrap; word-break: keep-all; overflow-wrap: break-word; user-select: text; cursor: text; }
+  .llmFirst::-webkit-scrollbar { width: 10px; }
+  .llmFirst::-webkit-scrollbar-track { background: transparent; }
+  .llmFirst::-webkit-scrollbar-thumb { background-color: var(--scrollbar); background-clip: padding-box; border: 2px solid transparent; border-radius: 6px; }
   .llmReg .updCheck { height: 28px; background: var(--surface-c); }
   .llmReg .updCheck:hover { background: var(--btn-hover); }
   .llmBox .llmLast { margin-top: 8px; font-size: 11.5px; }

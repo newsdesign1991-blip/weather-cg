@@ -475,8 +475,42 @@ async function llmRun(name, args) {
 
 // ===================== 설정(렌치) 메뉴 'AI 연결' =====================
 const llmEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-// 묶음 안(순수 함수) — s = 메인의 상태(desktop/llm-link.js state), note = 방금 누른 것의 결과 한 줄
-function llmMenuHTML(s, note) {
+// 처음 쓰는 사람이 Codex 첫 대화에 붙여 넣는 글(12-24 사용자 — '첫 대화에 어디에 접근해야하고 어떻게 해야하는지') — 어디를 쓰나·먼저 할 일·안 될 때·일할 때·예시
+const LLM_FIRST = `날씨 CG 앱을 Codex에게 말로 시켜서 쓰려고 해. 이 대화에서는 아래대로 도와줘.
+
+[어디에 접근하나]
+- MCP 서버 'weathercg'(날씨 CG)의 도구만 써. 지금 이 PC에 켜져 있는 날씨 CG 앱 화면을 바로 바꾸는 도구야.
+- 앱 파일, 소스 코드, Codex 설정 파일은 찾거나 고치지 마. 터미널 명령도 쓸 필요 없어.
+
+[먼저 할 일]
+1. get_status로 앱에 연결됐는지 확인해.
+2. 연결됐으면 연결됐다고 알려 주고, 지금 앱에 무엇이 떠 있는지 한 줄로 말해 줘. 이때 화면은 바꾸지 마.
+3. 아래 예시를 보여 주고 무엇을 만들지 물어봐 줘.
+
+[안 될 때 — 나에게 이렇게 알려 줘]
+- weathercg 도구가 안 보이면: Codex를 완전히 껐다 켜고 새 대화에서 이 글을 다시 붙여 넣기.
+- 앱이나 AI 연결이 꺼져 있다고 나오면: 날씨 CG 앱을 켜고, 오른쪽 위 렌치 → 'AI 연결' → 'Codex가 이 앱을 쓰게 하기' 켜기.
+
+[일할 때]
+- CG 종류를 말하지 않으면 노말 CG로 하고, 지도는 의뢰에 맞게 골라. 하던 작업이 남아 있으면 지우기 전에 물어봐.
+- 숫자와 지역은 앱이 받아 온 자료만 써. 내가 말하지 않은 색이나 꾸밈은 바꾸지 마.
+- 다 되면 화면을 직접 확인하고, 한 일을 한국어로 짧게 알려 줘. 이미지 저장은 내가 말할 때만 해.
+- 영상 저장과 애프터이펙트로 보내기는 내가 앱 위쪽 버튼을 직접 누를게.
+
+[예시]
+- 내일 아침 최저기온 칠하고 주요 도시 숫자도 달아줘
+- 지금 발효 중인 특보 칠해줘
+- 태풍 힌남노 기상청 자료로 9월 3일부터 6일까지 표시해줘
+- 내일 미세먼지 예보 칠하고 지역마다 등급 넣어줘
+- 서울지도에서 강남구 서초구는 빨강으로 칠하고 칠한 구만 이름 달아줘
+- 제목을 '전국 한파특보'로 바꾸고 이미지로 저장해줘`;
+async function llmCopy(txt) {
+  try { await navigator.clipboard.writeText(txt); return true; } catch (e) { /* 아래 옛 방식 */ }
+  const t = document.createElement('textarea'); t.value = txt; t.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* 못 함 */ } t.remove(); return ok;
+}
+// 묶음 안(순수 함수) — s = 메인의 상태(desktop/llm-link.js state), note = 방금 누른 것의 결과 한 줄, show = 첫 대화 글을 펼쳐 봄
+function llmMenuHTML(s, note, show) {
   s = s || {};
   const pill = !s.on ? ['꺼짐', 'muted'] : s.busy ? ['작업 중', 'new'] : !s.registered ? ['연결 전', 'warn'] : ['켜짐', 'ok'];
   let h = '<div class="updNow">'
@@ -485,7 +519,10 @@ function llmMenuHTML(s, note) {
   if (s.on) {
     h += '<div class="updNewBox">';
     if (!s.codex) h += '<p class="updEmpty">이 PC에 Codex가 없어요. Codex를 설치하고 한 번 켠 뒤 다시 열어 주세요.</p>';
-    else if (s.registered) h += '<p class="updEmpty">Codex에 연결돼 있어요. Codex에게 ‘날씨 CG에서 오늘 특보 칠해줘’처럼 말하면 돼요.</p><div class="llmReg"><button type="button" class="updCheck" data-llm-act="off">연결 풀기</button></div>';
+    else if (s.registered) h += '<p class="updEmpty">Codex에 연결돼 있어요. 처음이면 아래 글을 복사해 Codex 첫 대화에 붙여 넣으세요. 연결을 확인하고 할 수 있는 일을 알려 줘요.</p>'
+      + '<div class="btns"><button type="button" class="pri" data-llm-act="copy">첫 대화 글 복사</button></div>'
+      + (show ? `<div class="llmFirst" tabindex="0">${llmEsc(LLM_FIRST)}</div>` : '')
+      + `<div class="llmReg"><button type="button" class="updCheck" data-llm-act="show" aria-expanded="${show ? 'true' : 'false'}">${show ? '글 접기' : '글 보기'}</button><button type="button" class="updCheck" data-llm-act="off">연결 풀기</button></div>`;
     else h += `<p class="updEmpty">${s.other ? '다른 자리의 날씨 CG에 연결돼 있어요. 이 앱으로 바꿀까요?' : '이 PC에서 한 번만 하면 돼요. Codex 설정 파일에 이 앱을 적어 두고, 고치기 전 사본도 남겨요.'}</p>`
       + `<div class="btns"><button type="button" class="pri" data-llm-act="on">${s.other ? '이 앱으로 바꾸기' : 'Codex에 연결하기'}</button></div>`;
     if (s.last && s.last.at) { const d = new Date(s.last.at), p = (n) => String(n).padStart(2, '0'); h += `<p class="updEmpty llmLast">마지막으로 한 일 — ${llmEsc(s.last.title)} · ${p(d.getHours())}:${p(d.getMinutes())}</p>`; }
@@ -494,15 +531,21 @@ function llmMenuHTML(s, note) {
   if (note) h += `<p class="hint updNote llmNote">${llmEsc(note)}</p>`;
   return h + '</div>';
 }
-function llmMenuRender() { const b = $('#llmBox'); if (b) b.innerHTML = llmMenuHTML(_llm.state, _llm.note); }
+function llmMenuRender() { const b = $('#llmBox'); if (b) b.innerHTML = llmMenuHTML(_llm.state, _llm.note, _llm.show); }
 const LLM_REG_ERR = {
   'no-codex': '이 PC에 Codex가 없어요.', 'no-bridge': '연결 프로그램이 없어요. 앱을 다시 설치해 주세요.', inline: 'Codex 설정 파일이 특별한 꼴이라 자동으로 못 적어요. 담당자에게 알려 주세요.',
   unsafe: 'Codex 설정 파일을 안전하게 고칠 수 없어 그대로 뒀어요. 담당자에게 알려 주세요.', write: 'Codex 설정 파일에 쓰지 못했어요. Codex를 끄고 다시 눌러 주세요.',
 };
 async function llmMenuAct(act) {
   const d = llmDesk(); if (!d) return;
+  if (act === 'show') { _llm.show = !_llm.show; llmMenuRender(); return; }
+  if (act === 'copy') {
+    const ok = await llmCopy(LLM_FIRST); if (!ok) _llm.show = true;
+    _llm.note = ok ? '복사했어요. Codex 새 대화에 붙여 넣고 보내세요.' : '복사하지 못했어요. 위 글을 직접 골라 복사해 주세요.';
+    llmMenuRender(); return;
+  }
   let r = null; try { r = await d.llmCodex(act === 'on'); } catch (e) { r = null; }
-  _llm.note = r && r.ok ? (act === 'on' ? 'Codex에 연결했어요. Codex를 완전히 껐다 켠 뒤부터 돼요.' : 'Codex 연결을 풀었어요.') : LLM_REG_ERR[r && r.err] || '하지 못했어요. 다시 눌러 주세요.';
+  _llm.note = r && r.ok ? (act === 'on' ? 'Codex에 연결했어요. Codex를 완전히 껐다 켠 뒤, 새 대화에 첫 대화 글을 붙여 넣으세요.' : 'Codex 연결을 풀었어요.') : LLM_REG_ERR[r && r.err] || '하지 못했어요. 다시 눌러 주세요.';
   try { _llm.state = await d.llmState(); } catch (e) { /* 그대로 */ }
   llmMenuRender();
 }

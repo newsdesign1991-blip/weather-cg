@@ -27,7 +27,7 @@ function app(more) {
     startScreenOn: () => false, closeBusyWhat: () => '', painting: false, brushStroke: null, animPlaying: false, animT: null, updateUndoBtns: () => log.push('btns'),
     TA_DATE_RE: /^(오늘|내일|모레|\d+일)/, AUTO_TITLE_RE: /강수량|기온|적설/, AUTO_UNIT_RE: /^단위/, pushUndo: () => undoStack.push({ n: undoStack.length }), renderTexts: () => log.push('texts'), refreshPanel: () => {}, log, ...more,
   };
-  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, llmZones, llmTextOf, llmLabelGroups, llmInk, labelPlace, llmDay, llmSpan, llmLabelIdx, llmTypKey, llmTypPick, llmTypMeets, llmCityName, llmShortNames, keepTitleWords };', c);
+  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, LLM_FIRST, llmZones, llmTextOf, llmLabelGroups, llmInk, labelPlace, llmDay, llmSpan, llmLabelIdx, llmTypKey, llmTypPick, llmTypMeets, llmCityName, llmShortNames, keepTitleWords };', c);
   return c;
 }
 const Z = (id, sido, zone, gu) => ({ id, sido, zone, ...(gu ? { gu } : {}) });
@@ -199,6 +199,14 @@ test('설정 메뉴 — 꺼짐·연결 전·켜짐·Codex 없음·다른 자리,
   assert.match(h(on), /연결 전[\s\S]*checked[\s\S]*data-llm-act="on">Codex에 연결하기/); assert.match(h({ ...on, other: true }), /이 앱으로 바꾸기/);
   assert.match(h({ ...on, registered: true, last: { title: '<b>칠하기', at: 1 } }), /켜짐[\s\S]*data-llm-act="off"[\s\S]*&lt;b&gt;칠하기/); assert.match(h({ ...on, registered: true, busy: 'x' }), /작업 중/);
   assert.doesNotMatch(h({ ...on, codex: false }), /data-llm-act/); assert.match(h(on, '메모<'), /메모&lt;/);
+});
+
+test('첫 대화 글 — 연결된 뒤에만 [첫 대화 글 복사], 펼쳐 보기, 글 속 도구·메뉴 이름이 실제와 같다', () => {
+  const { api } = app(), h = api.llmMenuHTML, on = { on: true, open: true, codex: true }, F = api.LLM_FIRST;
+  assert.doesNotMatch(h(on), /data-llm-act="copy"/); const reg = h({ ...on, registered: true }); assert.match(reg, /class="pri" data-llm-act="copy">첫 대화 글 복사<[\s\S]*data-llm-act="show" aria-expanded="false">글 보기</); assert.doesNotMatch(reg, /llmFirst/);
+  assert.match(h({ ...on, registered: true }, '', true), /class="llmFirst"[\s\S]*\[먼저 할 일\][\s\S]*aria-expanded="true">글 접기</);
+  assert.ok(F.includes("'" + require('../desktop/llm-link').SERVER + "'"), '서버 이름'); for (const n of F.match(/\b[a-z]+_[a-z_]+\b/g)) assert.ok(T.TOOLS.some((t) => t.name === n), n);
+  assert.ok(reg.includes('Codex가 이 앱을 쓰게 하기') && F.includes("'Codex가 이 앱을 쓰게 하기'") && F.includes("'AI 연결'")); assert.match(html, /AI 연결/); assert.ok(F.length < 1600, '길이 ' + F.length);
 });
 
 test('배선 — 데스크톱에서만 보이는 묶음, 부팅에서 연결, 메인·프리로드 이름, 설치판에 담김', () => {
