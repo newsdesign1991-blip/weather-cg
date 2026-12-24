@@ -44,6 +44,7 @@ test('서울 지도 자리 — 노말 VF 는 배경판 안(제목 바 아래), �
   let b = box(c.api.seoulView()); assert.ok(b.x0 >= 1118 && b.x1 <= 1823 && b.y0 >= 245 && b.y1 <= 926, JSON.stringify(b));
   c.api.setSeoulDefaultView(); assert.equal(c.api.seoulInView(), true); S.map.x = 960; assert.equal(c.api.seoulInView(), false, 'CG 자리 그대로면 기억하지 않는다');
   S.res = '1920x1080'; b = box(c.api.seoulView()); assert.ok(b.x0 >= 600 && b.x1 <= 1900 && b.y0 >= 0 && b.y1 <= 1080, JSON.stringify(b));
+  S.res = '2158x1214'; b = box(c.api.seoulView()); assert.ok(b.x0 >= 700 && b.x1 <= 1720, '터치 — 한 줄 제목 끝(약 700)과 안 닿게 ' + JSON.stringify(b));
 });
 test('배선 — 저장한 서울 배치가 없을 때만 그 CG 의 기본 배치를 빌리고, 지도 고르기·밝기 단추는 안 빌린다', () => {
   const p = js('presets.js'); assert.match(p, /const lend = !own && isSeoul\(\) && !Object\.keys\(all\)\.some/); assert.match(p, /if \(lend\) setSeoulDefaultView\(\);/);

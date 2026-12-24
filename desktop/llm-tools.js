@@ -1,4 +1,5 @@
 // AI 연결(Codex) — AI 에게 알려 주는 명령 목록(MCP tools)과 쓰는 법 안내. 데이터만 있다(실행은 웹앱 js/llm-link.js·js/llm-map.js LLM_CMDS).
+// 애니메이션(12-24) 명령은 js/llm-anim.js.
 // 이름은 두 곳이 같아야 한다 — tests/llm-link.test.cjs 가 비교한다. 명령을 더하면: 여기 + js/llm-link.js + MODULES.md 10장 'AI 연결'.
 //
 // 지키는 약속(사용자 12-21): 파일을 지우거나 덮어쓰는 명령은 넣지 않는다 · 작업을 바꾸는 명령은 모두 되돌리기(Ctrl+Z) 한 번으로 돌아간다 ·
@@ -23,6 +24,7 @@ const INSTRUCTIONS = [
   "칠한 곳에 이름을 달라고 하면 label_regions 를 쓰세요. 단 뒤에는 view_screen 으로 보고, 가리거나 어색한 라벨만 edit_labels 로 옮기세요. 라벨에 넣을 숫자는 사용자가 준 것만 쓰세요.",
   "태풍은 load_typhoon 하나로 불러와 그립니다. '힌남노 9월 3일부터 6일까지'처럼 기간을 말하면 from·to 에 넣으세요. 연도를 안 말했으면 이름으로 찾은 가장 최근 태풍의 해를 쓰고, 답할 때 몇 년 태풍인지 꼭 알려 주세요. 라벨은 하루 하나가 기본입니다.",
   "예보를 칠한 뒤 '도시별 숫자'를 달라고 하면 label_values, 어느 지역을 크게 보자고 하면 zoom_map(라벨은 확대한 뒤에 다세요), 특보 한 종류만 보자고 하면 filter_warnings 를 쓰세요.",
+  "애니메이션도 만들 수 있습니다. '송파 강남 서초 → 강동 광진 → 영등포, 옅은 빨강에서 파랑으로, 나머지는 빨강'처럼 지역 색이 순서대로 바뀌는 의뢰는 animate_colors 하나로 만드세요(화살표 = 순서, 한 묶음은 동시에, '번지듯이' = effect spread, 나머지 지역 = rest_color). 칠한 색과 라벨이 그냥 차례로 나타나게만 할 때는 set_animation 의 auto. 만든 뒤에는 view_screen 의 times 로 중간 장면을 확인하고 set_animation 의 play 로 보여 주세요. 카메라 움직임(천천히 확대)은 아직 못 하니 앱 타임라인에서 직접 하라고 알려 주세요.",
   '영상(MOV·MXF·MP4) 저장과 애프터이펙트로 보내기는 아직 이 도구로 못 합니다. 사용자에게 앱 위쪽의 [영상으로 렌더]·[AE로 보내기] 버튼을 누르라고 알려 주세요.',
   '사용자가 말하지 않은 꾸밈(아이콘 모양, 강풍·폭풍 반경, 범례, 밝기, 색, 배치)은 바꾸지 마세요. 바꾸면 더 나을 것 같으면 그대로 두고 답에서 한 줄로 권하세요. 제목 글자는 비어 있거나 자료와 안 맞을 때만 맞추세요.',
   '자료를 칠해도 날짜 글자는 그대로일 때가 있습니다. 답에 온 texts 를 보고 자료의 날짜와 다르면 set_texts 로 맞추세요.',
@@ -39,8 +41,8 @@ const TOOLS = [
     description: '날씨 CG 앱의 지금 상태 — CG 종류, 지도 종류, 제목·날짜·단위 글자, 칠한 색과 지역, 라벨, 되돌리기 가능 여부. 다른 명령 전에 먼저 부르세요.',
     inputSchema: obj() },
   { name: 'view_screen', title: '화면 보기', annotations: READ,
-    description: '지금 CG 화면을 그림으로 받아 봅니다. 칠하거나 글자를 바꾼 뒤 결과를 확인할 때 쓰세요.',
-    inputSchema: obj({ width: { type: 'integer', minimum: 480, maximum: 1920, description: '그림 가로 크기(픽셀). 기본 1280' } }) },
+    description: '지금 CG 화면을 그림으로 받아 봅니다. 칠하거나 글자를 바꾼 뒤 결과를 확인할 때 쓰세요. 애니메이션은 times 를 주면 그 시각의 장면들을 한 장에 모아 줍니다(화면은 안 바뀜).',
+    inputSchema: obj({ times: { type: 'array', minItems: 1, maxItems: 6, items: { type: 'number', minimum: 0 }, description: '애니메이션에서 볼 시각(초). 예: [1.5, 2.6, 4]. 안 주면 멈춘 화면(마지막 모습)' }, width: { type: 'integer', minimum: 480, maximum: 1920, description: '그림 가로 크기(픽셀). 기본 1280' } }) },
   { name: 'set_scene', title: 'CG 종류·지도 고르기', annotations: EDIT,
     description: `CG 종류와 지도 종류를 바꿉니다. 시작 화면이면 두 값을 모두 주세요(제작이 시작됩니다). map: ${listOf(MAPS)}. cg: touch = 터치 스크린(2158×1214), normal = 노말 CG(1920×1080), vf = 노말 VF(영상 위 투명 오버레이), team = 날씨 팀. 어느 CG 종류인지 모르면 사용자에게 물어보세요.`,
     inputSchema: obj({
@@ -155,6 +157,32 @@ const TOOLS = [
       date: { type: 'string', description: "예: '내일~모레', '22일'" }, title: { type: 'string', description: "예: '예상 강수량'" }, unit: { type: 'string', description: "예: '단위 : mm'" },
       texts: { type: 'array', maxItems: 20, items: obj({ id: { type: 'string' }, text: { type: 'string' } }, ['id', 'text']) },
     }) },
+  { name: 'animate_colors', title: '지역 색이 순서대로 바뀌는 애니메이션', annotations: EDIT,
+    description: "지역 묶음의 색이 순서대로 바뀌는 애니메이션을 만듭니다. steps 는 순서 — 한 step 안의 지역은 동시에, 다음 step 은 앞이 끝난 뒤. 지도에는 마지막 색이 칠해지고, 앞 색(from)과 나머지 칠이 먼저 나온 다음 차례로 바뀝니다. 부를 때마다 색 바뀌기를 처음부터 새로 만드니 고칠 때도 steps 를 전부 다시 주세요. 라벨을 달아 두면 그 지역이 바뀔 때 같이 나옵니다. 되돌리기 한 번으로 돌아갑니다. 색은 paint_regions 와 같고 '옅은 빨강'·'진한 파랑'도 됩니다.",
+    inputSchema: obj({
+      steps: { type: 'array', minItems: 1, maxItems: 30, items: obj({
+        regions: { type: 'array', minItems: 1, maxItems: 300, items: { type: 'string' }, description: "동시에 바뀔 지역. 예: ['송파구', '강남구', '서초구']" },
+        from: { type: 'string', description: "바뀌기 전 색. '없음' = 칠하지 않은 바탕에서. 안 주면 지금 칠한 색(없으면 바탕)" },
+        to: { type: 'string', description: '바뀐 뒤 색' },
+        effect: { type: 'string', enum: ['fade', 'spread'], description: 'fade = 서서히(기본), spread = 지역 한가운데에서 번지듯이' },
+        start: { type: 'number', minimum: 0, description: '시작 시각(초). 안 주면 앞 step 다음에 자동으로' },
+        length: { type: 'number', minimum: 0.1, maximum: 30, description: '바뀌는 데 걸리는 시간(초). 기본 fade 0.8, spread 1.4' },
+        with_previous: { type: 'boolean', description: 'true 면 앞 step 과 동시에' },
+      }, ['regions']) },
+      from: { type: 'string', description: '모든 step 의 앞 색(step 에 따로 주면 그것이 우선)' },
+      to: { type: 'string', description: '모든 step 의 뒤 색' },
+      effect: { type: 'string', enum: ['fade', 'spread'] },
+      length: { type: 'number', minimum: 0.1, maximum: 30 },
+      gap: { type: 'number', minimum: 0, maximum: 30, description: 'step 사이에 쉬는 시간(초). 기본 0.3' },
+      rest_color: { type: 'string', description: "steps 에 없는 나머지 지역 전부를 칠할 색. '없음'이면 지웁니다. 안 주면 그대로 둡니다" },
+    }, ['steps']) },
+  { name: 'set_animation', title: '애니메이션 만들기·재생·빠르기', annotations: EDIT,
+    description: 'auto = 지금 화면의 칠·라벨(태풍이면 경로)이 차례로 나타나는 기본 애니메이션으로 다시 잡기(색 바뀌기는 그대로), play = 앱에서 처음부터 재생해 보여 주기, stop = 멈추기, clear = 애니메이션만 모두 지우기, adjust = 빠르기·길이만 바꾸기.',
+    inputSchema: obj({
+      action: { type: 'string', enum: ['auto', 'play', 'stop', 'clear', 'adjust'] },
+      speed: { type: 'number', minimum: 0.1, maximum: 10, description: '빠르기. 0.5 = 두 배 느리게, 2 = 두 배 빠르게(지금 기준)' },
+      duration: { type: 'number', minimum: 1, maximum: 120, description: '영상 전체 길이(초) — 끝에 멈춰 있는 시간이 늘거나 줄어듭니다' },
+    }, ['action']) },
   { name: 'undo', title: '되돌리기', annotations: EDIT,
     description: '작업을 되돌립니다(Ctrl+Z). 사용자가 손으로 한 작업도 같은 순서로 되돌아가니, 이번 대화에서 한 만큼만 되돌리세요.',
     inputSchema: obj({ steps: { type: 'integer', minimum: 1, maximum: 20, description: '기본 1' } }) },

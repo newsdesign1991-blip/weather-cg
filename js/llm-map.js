@@ -228,7 +228,8 @@ const llmNeedTyphoon = () => { llmNeedScene(); if (!isTyphoon()) throw new Error
 // ===================== 지도 확대 =====================
 // 화면 상자 r 이 안전 영역 가운데에 오게 S.map 을 — 제목(왼쪽)을 피한 자리. max = 가장 크게 볼 배율
 function llmFitRect(r, pad, max) {
-  const X0 = 620, X1 = 1840, Y0 = 70, Y1 = 1010, w = Math.max(8, r.x1 - r.x0), h = Math.max(8, r.y1 - r.y0);
+  const v = S.vfBar || {}, vf = S.res === '1920x1080-vf', vx = +v.x || 1118;   // 노말 VF 는 오른쪽 배경판 안(제목 바 아래)만 보인다
+  const [X0, X1, Y0, Y1] = vf ? [vx + 20, vx + (+v.w || 705) - 20, (+v.y || 134) + (+v.h || 111) + 20, 906] : [620, 1840, 70, 1010], w = Math.max(8, r.x1 - r.x0), h = Math.max(8, r.y1 - r.y0);
   const k = Math.min((X1 - X0) / (w * pad), (Y1 - Y0) / (h * pad)), s = Math.min(max, S.map.s * k), f = s / S.map.s, cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
   return { x: Math.round((X0 + X1) / 2 - (cx - S.map.x) * f), y: Math.round((Y0 + Y1) / 2 - (cy - S.map.y) * f), s: Math.round(s * 1000) / 1000 };
 }
@@ -421,7 +422,7 @@ Object.assign(LLM_CMDS, {
       const cs = v.ids.map(dataZoneCenter).filter(Boolean), c = cs.length ? { x: Math.round(llmMean(cs.map((p) => p.x))), y: Math.round(llmMean(cs.map((p) => p.y))) } : { x: 960, y: 540 }, b = newLabel({ title: v.name, txt: v.txt, size, padX: 12, padY: 7, titleRatio: 0.72, x: c.x, y: c.y, fill: v.fill, txtCol: dataLabelTxtCol(v.fill), bul: 'val', data: S.style });
       S.labels.push(b); return { b, ids: v.ids, home: [c.x, c.y] };
     });
-    renderLabels(); labelAutoPlace(made, []); renderLabels(); refreshPanel(); renderSel();
+    renderLabels(); labelAutoPlace(made, []); renderLabels(); llmAnimNew(); refreshPanel(); renderSel();
     return { values: V.name, added: made.map((v) => llmLabelInfo(v.b)), ...(skip.length ? { not_labeled: skip } : {}), next: 'view_screen 으로 확인하세요.' };
   },
 

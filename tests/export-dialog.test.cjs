@@ -213,7 +213,7 @@ test('굽기 정확도 — 색칠만 선 0·이음새 메움, 미리보기 잔�
   assert.match(bk, /case 'full': \{[\s\S]*?clearExportCache\(\);\n\s*try \{ await drawExportFrame\(cv\.getContext\('2d'\), W, H\); \} finally \{ clearExportCache\(\); \}/);
   assert.match(bk, /case 'map':[\s\S]*?keepLayers\(c, \['L_bg', 'L_sea', 'L_map', 'L_boxes'\]\)/);
   // AE 쪽 색칠 레이어는 그대로(2차) — 결과가 바뀌지 않게
-  assert.match(fnSrc('aeFillBlob'), /z\.setAttribute\('stroke', 'none'\);/);
+  assert.match(fnSrc('aeZoneBlob'), /z\.setAttribute\('stroke', 'none'\);/); assert.match(fnSrc('aeFillBlob'), /return aeZoneBlob\(/);   // 색 바뀌기 판(aeChgBlob)과 같은 굽기
   assert.doesNotMatch(html.match(/async function sendToAE\(\) \{[\s\S]*?\n\}/)[0], /tilt: true/);
 });
 

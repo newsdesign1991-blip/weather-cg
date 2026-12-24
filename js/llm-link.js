@@ -82,6 +82,9 @@ function llmColor(c) {
   const k = t.replace(/\s/g, '').replace(/색$/, '');
   const nm = Object.prototype.hasOwnProperty.call(LLM_COLOR_AS, k) ? LLM_COLOR_AS[k] : k;
   if (Object.prototype.hasOwnProperty.call(LLM_COLORS, nm)) return LLM_COLORS[nm];
+  // '옅은 빨강'·'연파랑'·'진한 초록' — 흰색·검은색을 섞는다
+  const m = /^(아주|매우)?(옅은|엷은|연한|밝은|흐린|연|진한|짙은|어두운|진)(.+)$/.exec(k), b = m && (LLM_COLORS[m[3]] || LLM_COLORS[LLM_COLOR_AS[m[3]]]);
+  if (b) { const dark = /^(진|짙|어)/.test(m[2]), p = (dark ? 0.35 : 0.5) + (m[1] ? 0.2 : 0); return '#' + [1, 3, 5].map((i) => Math.round(parseInt(b.slice(i, i + 2), 16) * (1 - p) + (dark ? 0 : 255) * p).toString(16).padStart(2, '0')).join('').toUpperCase(); }
   const w = /^(.+?)\s*(예비특보|주의보|중대경보|경보|특보)$/.exec(t); if (w) return wrnColorOf(w[1].trim(), w[2] === '특보' ? '주의보' : w[2]);
   return null;
 }
@@ -143,6 +146,7 @@ function llmStatus() {
     painted: [...by].sort((a, b) => b[1].length - a[1].length).slice(0, 20).map(([color, names]) => ({ color, count: names.length, regions: llmCut(names, 12) })),
     labels: labelList().filter((b) => !b.off).slice(0, 40).map(llmLabelInfo), can_undo: undoStack.length, can_redo: redoStack.length,
   };
+  const an = llmAnimInfo(); if (an) out.animation = an;
   if (isTyphoon()) out.typhoon = llmTypInfoNow();
   if (taGridShown()) out.grid = `5km 격자 그림이 칠 위에 보이는 중(${(GF_KINDS[taGridKind(S.taGrid)] || {}).name || ''})`;
   if ((S.style === 'warn' || S.style === 'warnsea') && wrnRows.length) out.warnings = llmWarnList();
@@ -203,8 +207,8 @@ const LLM_CMDS = {
 
   async view_screen(a) {
     llmNeedScene();
-    const w = Math.max(480, Math.min(1920, Math.round(+a.width) || 1280)), b = await previewPng(w);
-    return { image: new Uint8Array(await b.arrayBuffer()), text: `${cardLabelOf(S.style)} · ${RES[S.res].label} 화면(가로 ${w})` };
+    const w = Math.max(480, Math.min(1920, Math.round(+a.width) || 1280)), at = Array.isArray(a.times) && a.times.length ? await llmAnimFrames(a.times, w) : null, b = at ? at.blob : await previewPng(w);
+    return { image: new Uint8Array(await b.arrayBuffer()), text: `${cardLabelOf(S.style)} · ${RES[S.res].label} ` + (at ? at.text : `화면(가로 ${w})` + (animT == null ? '' : ` — 타임라인 ${llmSec(animT)}초 장면`)) };
   },
 
   async set_scene(a) {
@@ -350,7 +354,7 @@ const LLM_CMDS = {
         }
       }
     } finally { activeColor = keep; }
-    renderFills(); if (sea.size) renderSea(); renderLegend(); refreshPanel();
+    renderFills(); if (sea.size) renderSea(); renderLegend(); llmAnimNew(); refreshPanel();
     return { done, ...(bad.length ? { not_painted: bad } : {}), ...(taGridShown() ? { warning: '5km 격자 그림이 칠 위에 덮여 있어 안 보일 수 있어요. 격자를 숨기려면 hide_grid: true 로 다시 부르세요.' } : {}) };
   },
 
@@ -383,7 +387,7 @@ const LLM_CMDS = {
       labelAutoPlace(added.map(({ b, g }) => ({ b, ids: g.ids, leader: a.leader })), Object.keys(F).filter((id) => F[id] && zoneOf.has(id) && !mine.has(id)));
       renderLabels();
     }
-    refreshPanel(); renderSel();
+    llmAnimNew(); refreshPanel(); renderSel();
     return { added: added.map((v) => llmLabelInfo(v.b)), ...(kept.length ? { already: kept.map(llmLabelInfo) } : {}), ...(skip.length ? { not_labeled: skip } : {}), next: 'view_screen 으로 보고, 가리거나 어색한 라벨은 edit_labels 로 옮기세요.' };
   },
   edit_labels(a) {
@@ -495,6 +499,7 @@ const LLM_FIRST = `날씨 CG 앱을 Codex에게 말로 시켜서 쓰려고 해. 
 - CG 종류를 말하지 않으면 노말 CG로 하고, 지도는 의뢰에 맞게 골라. 하던 작업이 남아 있으면 지우기 전에 물어봐.
 - 숫자와 지역은 앱이 받아 온 자료만 써. 내가 말하지 않은 색이나 꾸밈은 바꾸지 마.
 - 다 되면 화면을 직접 확인하고, 한 일을 한국어로 짧게 알려 줘. 이미지 저장은 내가 말할 때만 해.
+- 애니메이션도 만들 수 있어. 다 되면 앱에서 재생해서 보여 줘.
 - 영상 저장과 애프터이펙트로 보내기는 내가 앱 위쪽 버튼을 직접 누를게.
 
 [예시]
@@ -503,6 +508,7 @@ const LLM_FIRST = `날씨 CG 앱을 Codex에게 말로 시켜서 쓰려고 해. 
 - 태풍 힌남노 기상청 자료로 9월 3일부터 6일까지 표시해줘
 - 내일 미세먼지 예보 칠하고 지역마다 등급 넣어줘
 - 서울지도에서 강남구 서초구는 빨강으로 칠하고 칠한 구만 이름 달아줘
+- 서울지도에서 송파 강남 서초 → 강동 광진 성동 순서로 옅은 빨강에서 파랑으로 번지듯이 바뀌게 하고 나머지는 빨강으로 해줘
 - 제목을 '전국 한파특보'로 바꾸고 이미지로 저장해줘`;
 async function llmCopy(txt) {
   try { await navigator.clipboard.writeText(txt); return true; } catch (e) { /* 아래 옛 방식 */ }

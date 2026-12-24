@@ -57,7 +57,7 @@ function tlParseTime(str, cur, frameMode) {
 //  span:  등장 구간 [시작, 끝](초) — 막대의 진한 부분.  implicit: 트랙은 없지만 앱이 정해 쓰는 기본 등장 구간(브러쉬·비교 예보)
 //  animatable: 막대를 끌어 트랙을 만들 수 있다 · gone: 지도에서 사라진 대상의 트랙 · diff: AE에서 화면과 다르게 들어가는 점
 const TL_CAM_COL = '#D98AD0';   // AE 카메라 레이어 라벨색(분홍)
-const TL_DEF_LEN = { fill: 0.8, brush: 0.8, mtn: 0.8, label: 1.0, typcmp: 2.0 };
+const TL_DEF_LEN = { chg: 0.8, fill: 0.8, brush: 0.8, mtn: 0.8, label: 1.0, typcmp: 2.0 };
 // 색(대문자) → 범례 글자(특보 목록·수동 범례). 없으면 비어 있다.
 function tlLegendNames() {
   const out = {};
@@ -196,6 +196,13 @@ function tlLayerPlan(opt) {
       const c = bcols[i], U = c.toUpperCase(), tr = findCol('brush', U);
       lay({ id: 'brush:' + U, kind: 'brush', key: U, name: names[U] ? names[U] + ' 브러쉬' : '브러쉬', note: U, icon: 'brush', col: U, track: tr, animatable: true, implicit: tr ? null : [0, Math.max(firstFill, ANIM_FILL_LEN)] });
     }
+    // 색 바뀌기 — 칠 위에 새 색이 덮인다(뒤에 바뀌는 것이 위)
+    const chg = chgPlan(tracks), chgL = tracks.filter((x) => x.kind === 'chg' && chgIds(x, chg).size);
+    for (const tr of chgL.slice().reverse()) {
+      const L = lay({ id: 'chg:' + tr.key, kind: 'chg', key: tr.key, name: '색 바뀜 · ' + chgName(tr), note: tr.fx === 'spread' ? '번짐' : '', icon: 'fill', col: tr.to, track: tr, animatable: true });
+      if (tr.fx === 'spread') L.diff.push('AE에선 가운데에서 번지지 않고 같은 시간에 서서히 바뀝니다');
+    }
+    const baseF = chgBaseFills(tracks);
     // 칠 — 특보 지도는 특보마다(우선순위 높은 것이 위), 그 밖은 색마다(어두운 색이 위). 트랙은 색으로 찾는다.
     const warn = S.style === 'warn' || S.style === 'warnsea';
     const defs = warn ? aeWarningFillDefs() : [];
@@ -205,9 +212,11 @@ function tlLayerPlan(opt) {
         const L = lay({ id: 'wrn:' + d.key, kind: 'fill', key: U, name: d.name.replace(/_/g, ' '), note: U, icon: 'fill', col: U, track: findCol('fill', U), animatable: true, wrnDef: d });
         if (blinds) L.diff.push(BLIND_DIFF);
       }
+      // 색 바뀌기의 앞 색 — 특보 목록에는 없는 칠이라 따로
+      for (const U of new Set([...chg.values()].map((l) => chgUp(l[0][0].from)).filter(Boolean))) lay({ id: 'fill:' + U, kind: 'fill', key: U, name: names[U] || U, note: '바뀌기 전', icon: 'fill', col: U, track: findCol('fill', U), animatable: true, chgOnly: true });
     } else {
       const seen = {};
-      for (const c of Object.values(fills())) if (c) seen[c.toUpperCase()] = true;
+      for (const c of Object.values(baseF)) if (c) seen[c.toUpperCase()] = true;
       const cols = Object.keys(seen).sort((a, b) => lumOf(a) - lumOf(b));   // 어두운 → 밝은(위 → 아래)
       for (const U of cols) {
         const L = lay({ id: 'fill:' + U, kind: 'fill', key: U, name: names[U] || U, note: names[U] ? U : '', icon: 'fill', col: U, track: findCol('fill', U), animatable: true });
@@ -221,7 +230,7 @@ function tlLayerPlan(opt) {
     if (tr.kind === 'text') { lay({ id: 'text:' + tr.key, kind: 'oldText', key: tr.key, name: '옛 텍스트 트랙', note: '애니 없음', icon: 'title', col: '#888', track: tr, dim: true }); continue; }
     if (tr.kind === 'typhoon' && ty) continue;
     const info = trackInfo(tr);
-    const why = tr.kind === 'typhoon' ? '이 지도엔 없음' : tr.kind === 'fill' || tr.kind === 'brush' ? '지도에 없는 색' : (tr.kind === 'label' && S.labels.some((b) => b.id === tr.key)) ? '숨김' : '지운 대상';
+    const why = tr.kind === 'chg' ? (tr.style !== S.style ? '다른 지도의 것' : '색을 다시 칠함') : tr.kind === 'typhoon' ? '이 지도엔 없음' : tr.kind === 'fill' || tr.kind === 'brush' ? '지도에 없는 색' : (tr.kind === 'label' && S.labels.some((b) => b.id === tr.key)) ? '숨김' : '지운 대상';
     lay({ id: 'gone:' + tr.kind + ':' + tr.key, kind: tr.kind, key: tr.key, name: tr.kind === 'fill' ? (names[String(tr.key).toUpperCase()] || tr.key) : info.name, note: why, icon: { fill: 'fill', brush: 'brush', label: 'tag', mtn: 'mtn', typhoon: 'typhoon', typcmp: 'typhoon2' }[tr.kind] || 'fill', col: info.col, track: tr, gone: true, dim: true, animatable: true });
   }
   stat('bg', '배경·지도', 'image');

@@ -199,7 +199,7 @@ function seoulView() {
   const bb = (window.SEOUL_MAP && window.SEOUL_MAP.bbox) || [-549, -450, 549, 450], vf = S.res === '1920x1080-vf', b = S.vfBar || {};
   const w = bb[2] - bb[0], h = bb[3] - bb[1], cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
   const bx = +b.x || 1118, bw = +b.w || 705, by = (+b.y || 134) + (+b.h || 111);   // 노말 VF 배경판 폭 = 제목 바 폭, 판 아래 끝 = 926
-  const [X, Y, W, H] = vf ? [bx + bw / 2, (by + 926) / 2, bw * 0.93, (926 - by) * 0.93] : [1130, 540, 1920 * 0.62, 1080 * 0.74];
+  const [X, Y, W, H] = vf ? [bx + bw / 2, (by + 926) / 2, bw * 0.93, (926 - by) * 0.93] : [S.res === '2158x1214' ? 1200 : 1130, 540, 1920 * 0.62, 1080 * 0.74];   // 터치는 제목이 더 낮아 강서구와 닿는다 — 조금 더 오른쪽
   const s = Math.max(0.02, Math.min(4, Math.min(W / w, H / h)));
   return { x: Math.round(X - s * cx), y: Math.round(Y - s * cy), s: +s.toFixed(3) };
 }

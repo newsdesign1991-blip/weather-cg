@@ -16,7 +16,7 @@ const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.o
 const PLACE = cut(LAB, '// ===================== 라벨 자리 잡기', '// ===================== 산 표시');   // 라벨 자리 고르기(labelPlace)
 const DATES = cut(TYC, 'const _typRangeNorm =', '\n') + '\n';
 const WORDS = cut(read('js/presets.js'), 'const titleJoin =', '// VF 제목 바');   // 제목 글자 지키기 — 앱의 [밝은 모드] 단추도 같이 쓴다
-const SRC = read('js/llm-link.js') + '\n' + read('js/llm-map.js').replace("'use strict';", '') + '\n' + PLACE + DATES + WORDS;
+const SRC = read('js/llm-link.js') + '\n' + read('js/llm-map.js').replace("'use strict';", '') + '\n' + read('js/llm-anim.js').replace("'use strict';", '') + '\n' + PLACE + DATES + WORDS;
 
 // 앱의 나머지는 가짜로 — 이 파일이 하는 일만 본다
 function app(more) {

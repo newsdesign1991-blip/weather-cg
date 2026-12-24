@@ -536,6 +536,7 @@ function dataRecolor(st, sk, k, newCol) {
   for (const id in F) if (String(F[id] || '').toUpperCase() === oldCol) F[id] = newCol;
   for (const b of S.labels || []) if (b.data === st && String(b.fill || '').toUpperCase() === oldCol) { b.fill = newCol; b.txtCol = dataLabelTxtCol(newCol); }
   if (S.style === st) for (const tr of anim().tracks) if (tr.kind === 'fill' && String(tr.key || '').toUpperCase() === oldCol) tr.key = newCol;
+  if (S.style === st) chgRecolor((c) => (chgUp(c) === oldCol ? newCol : c));
   dataAfterPaint(st);
   status(`${k} 색 바꿈 ${oldCol} → ${newCol}`);
 }

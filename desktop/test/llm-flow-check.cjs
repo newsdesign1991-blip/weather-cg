@@ -109,7 +109,7 @@ function mcp(exe) {
   const init = await c.req('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } });
   ok('initialize', init.result && init.result.serverInfo.name === 'weathercg' && init.result.protocolVersion === '2025-06-18' && /get_status/.test(init.result.instructions), init);
   c.note('notifications/initialized');
-  const tools = (await c.req('tools/list')).result.tools; ok('tools/list', tools.length === 24 && tools.every((t) => t.inputSchema && t.annotations), tools.length);
+  const tools = (await c.req('tools/list')).result.tools; ok('tools/list', tools.length === 26 && tools.every((t) => t.inputSchema && t.annotations), tools.length);
   ok('모르는 요청은 오류', (await c.req('resources/list')).error.code === -32601);
 
   let r = await c.call('get_status'); ok('시작 화면 상태', !r.err && r.j.screen === '시작 화면' && r.j.previous_work === false, r.text);
@@ -258,6 +258,25 @@ function mcp(exe) {
     r = await c.call('load_air', { kind: 'fc_pm10', pick: 0, labels: false }); ok('등급 라벨 끄기', !r.err && r.j.number_labels === 0, r.text.slice(0, 200));
     r = await c.call('load_air', { kind: 'pm25' }); ok('초미세먼지 농도', !r.err, [r.ms, r.text.slice(0, 400)]);
     }
+  }
+
+  if (!LIVE) {
+    // ---- 색 바뀌기 애니메이션 · 서울 지도 CG 종류 바꾸기(12-24) ----
+    await c.call('set_scene', { map: 'seoul', cg: 'normal' }); await ev('S.labels = []; S.anim.tracks = []; S.seoulAt = undefined; setSeoulDefaultView(); renderAll(); 1');
+    const Z = "(g) => zoneEls.get(curZones().find((z) => z.gu === g).id)[0].el.getAttribute('fill')", at = (t) => ev(`(() => { renderAnimFrame(${t}); const f = ${Z}, r = ['송파구', '강동구', '양천구', '은평구'].map(f); animOff(); return r; })()`), n0 = await ev('undoStack.length');
+    r = await c.call('animate_colors', { steps: [{ regions: ['송파', '강남', '서초'] }, { regions: ['강동', '동작', '성동', '용산', '광진', '마포', '중구'] }, { regions: ['영등포', '양천'] }], from: '옅은 빨강', to: '파랑', effect: 'spread', rest_color: '빨강' });
+    const cc = r.err ? [] : r.j.color_changes; ok('색 바뀌기 애니메이션 — 세 묶음 차례로, 되돌리기 한 칸', cc.length === 3 && cc[1].start > cc[0].end && cc[2].start > cc[1].end && (await ev('undoStack.length')) === n0 + 1, r.text.slice(0, 400));
+    if (cc.length === 3) {
+      const a = await at(cc[0].start - 0.1), b = await at((cc[0].start + cc[0].end) / 2), d = await at(cc[2].start - 0.05), e = await at(r.j.duration);
+      ok('장면 — 앞 색 → 번짐 → 차례로 파랑, 나머지는 빨강', a[0] === '#FD978F' && a[3] === '#FA2E1E' && /^url\(#chgG_/.test(b[0]) && b[1] === '#FD978F' && d[0] === '#0C46DC' && d[1] === '#0C46DC' && d[2] === '#FD978F' && e[2] === '#0C46DC' && e[3] === '#FA2E1E', [a, b, d, e]);
+      r = await c.call('label_regions', { items: [{ region: '강동구' }] }); ok('나중에 단 이름표도 그 지역이 바뀔 때', !r.err && Math.abs((await ev("S.anim.tracks.find((x) => x.kind === 'label').start")) - cc[1].start) < 0.02);
+      r = await c.call('view_screen', { times: [cc[0].start - 0.1, (cc[0].start + cc[0].end) / 2, cc[2].end] }); ok('여러 시각의 장면 한 장', !r.err && r.img && r.img.length > 50000 && (await ev("animT == null && !document.querySelector('.chgG')")), r.text);
+      if (SHOTS && r.img) fs.writeFileSync(path.join(SHOTS, 'anim.png'), Buffer.from(r.img, 'base64'));
+      r = await c.call('set_animation', { action: 'play' }); await sleep(700); ok('앱에서 재생', !r.err && (await ev("animPlaying && animT > 0 && $('#timeline').classList.contains('on')")), r.text.slice(0, 200)); await c.call('set_animation', { action: 'stop' }); await ev("$('#tlClose').click()");
+    }
+    const look = () => ev('({ m: S.map, bg: S.bg, lab: S.labScale, t: S.texts.filter((x) => !x.off && x.txt).map((x) => x.txt).join(" "), l: S.labels.map((x) => [x.x, x.y]) })'), v0 = await look();
+    await c.call('set_scene', { cg: 'vf' }); const v1 = await look(); ok('서울 — 노말 VF 는 배경판 안, 라벨도 함께', v1.bg === 'bgVfDark' && v1.m.x - 549 * v1.m.s > 1118 && v1.m.x + 549 * v1.m.s < 1823 && v1.l.every((p) => p[0] > 1118 && p[0] < 1823), v1);
+    await c.call('set_scene', { cg: 'normal' }); const v2 = await look(); ok('서울 — 다시 노말 CG 면 배경·제목·지도·라벨 모두 처음 그대로', v2.bg === v0.bg && v2.lab === v0.lab && v2.t === v0.t && JSON.stringify(v2.m) === JSON.stringify(v0.m) && v2.l.every((p, i) => Math.hypot(p[0] - v0.l[i][0], p[1] - v0.l[i][1]) < 0.3), [v0, v2]);
   }
 
   if (HOLD) { console.log(JSON.stringify({ hold: HOLD, exe, codexHome: codex, fails })); await sleep(HOLD * 1000); }

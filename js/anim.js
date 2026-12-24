@@ -158,6 +158,7 @@ function animStateReplaced() { _camSavedMap = null; animFastOff(); }
 function trackInfo(tr) {
   if (tr.kind === 'typhoon') return { name: '태풍 경로', col: (S.typhoon && S.typhoon.iconCol) || '#E5231E' };
   if (tr.kind === 'typcmp') { const c = ((S.typhoon && S.typhoon.compare) || []).find((x) => x.id === tr.key); return { name: c ? ('비교 · ' + (c.name || '')) : '(지운 비교)', col: c ? c.color : '#888' }; }
+  if (tr.kind === 'chg') return { name: '색 바뀜 · ' + chgName(tr), col: tr.to };
   if (tr.kind === 'fill') return { name: tr.key, col: tr.key };
   if (tr.kind === 'brush') return { name: '브러쉬', col: tr.key };
   if (tr.kind === 'label') { const b = S.labels.find((x) => x.id === tr.key); return { name: b ? (b.txt || '(빈 라벨)') : '(지운 라벨)', col: b ? b.fill : '#888' }; }
@@ -194,7 +195,7 @@ function autoTrackPlan() {
     for (const c of ((S.typhoon && S.typhoon.compare) || [])) tracks.push({ id: 'k' + seq++, kind: 'typcmp', key: c.id, start: fq(hold), len: fl(hold, PATHs) });   // 비교 예보마다 타임라인 트랙(끌어서 타이밍 조정)
     return { tracks, dur: Math.max(4, Math.ceil((hold + PATHs + LABELs + tail) * 2) / 2), msg: '태풍 경로 애니메이션 트랙 구성됨' };
   }
-  const F = fills();
+  const F = chgBaseFills();   // 색 바뀌기가 있으면 '바뀌기 전 색'이 처음에 들어온다
   const seen = {};
   for (const c of Object.values(F)) seen[c.toUpperCase()] = true;
   if (S.style === 'warnsea') for (const c of Object.values(S.seaFills || {})) seen[c.toUpperCase()] = true;
@@ -223,7 +224,9 @@ function autoTrackPlan() {
   });
   // 라벨은 자기 지역 색과 같은 타이밍에 (그 색의 시작 시각). 색을 못 찾으면 첫 시작.
   const startForFill = (col) => (col && startOf[col.toUpperCase()] != null ? startOf[col.toUpperCase()] : start0);
-  for (const b of S.labels) if (!b.off) push('label', b.id, startForFill(b.fill), ANIM_LABEL_LEN);
+  for (const b of S.labels) if (!b.off) { const at = chgLabelStart(b); push('label', b.id, at == null ? startForFill(b.fill) : at, ANIM_LABEL_LEN); }
+  const live = new Set([...chgPlan().values()].flatMap((l) => l.map((x) => x[0])));
+  for (const tr of A.tracks) if (live.has(tr)) tracks.push(tr);   // 색 바뀌기는 화면에서 알아낼 수 없는 것이라 있는 그대로 이어 간다
   // 산 색칠도 지도 칠처럼 애니메이션 — 그 산 색과 같은 타이밍에 번지듯/드러나듯 나온다
   for (const m of (S.mtns || [])) if (!m.off) push('mtn', m.id, startForFill(m.col), ANIM_FILL_LEN);
   // 제목 텍스트: 트랙 없음 -> 애니메이션 없이 계속 보인다. 경계선도 처음부터 그대로.
@@ -285,7 +288,7 @@ function autoTracks() {
 function dropStaleTracks() {
   const A = anim();
   const fillTr = A.tracks.filter((t) => t.kind === 'fill');
-  if (!fillTr.length) return;                                       // 색 트랙이 없으면 판단 보류
+  if (!fillTr.length || chgPlan().size) return;                     // 색 트랙이 없으면 판단 보류, 색 바뀌기가 살아 있으면 지금 지도의 것
   const cur = new Set(Object.values(fills()).map((c) => (c || '').toUpperCase()));
   if (fillTr.some((t) => cur.has((t.key || '').toUpperCase()))) return;  // 하나라도 지금 지도에 있으면 유효
   A.tracks = [];
@@ -362,7 +365,7 @@ function animFastOn() {
   const blinds = (A.reveal || 'dissolve') === 'blinds';
   const fast = { groups: [], softKids: [], cam: null, blinds, masks: new Map(), tilt: false };
   // ① 칠: 서울 아님(한강 위 오버레이가 섞이는 식이 달라 정확 경로 유지)·태풍 아님. 번짐 = 그룹 opacity, 블라인드 = 그룹 마스크(슬랫 무늬 rect 하나)
-  if (!isTyphoon() && !isSeoul() && !(typeof wrnOverlapPlan === 'function' && Object.keys(wrnOverlapPlan()).length)) {
+  if (!isTyphoon() && !isSeoul() && !chgPlan().size && !(typeof wrnOverlapPlan === 'function' && Object.keys(wrnOverlapPlan()).length)) {
     const trk = new Set(A.tracks.filter((x) => x.kind === 'fill').map((x) => String(x.key).toUpperCase()));
     const gm = $('#gMain');
     if (trk.size && gm) {
@@ -475,7 +478,7 @@ function animMapKey(t) {
     if (typhoonCmpProg) for (const id in typhoonCmpProg) k.push(id + ':' + (typhoonCmpProg[id] == null ? '-' : (+typhoonCmpProg[id]).toFixed(4)));
     return k.join(',');
   }
-  for (const tr of A.tracks) if (tr.kind === 'fill' || tr.kind === 'brush' || tr.kind === 'mtn') k.push(tr.kind + ':' + tr.key + ':' + trackProg(tr, t).toFixed(4));
+  for (const tr of A.tracks) if (tr.kind === 'fill' || tr.kind === 'brush' || tr.kind === 'mtn' || tr.kind === 'chg') k.push(tr.kind + ':' + tr.key + ':' + trackProg(tr, t).toFixed(4));
   // 트랙 없는 브러쉬 색(옛 데이터)은 '첫 칠 전 페이드인' — renderAnimFrameBody와 같은 식
   const bt = new Set(A.tracks.filter((x) => x.kind === 'brush').map((x) => String(x.key || '').toUpperCase()));
   if ([...document.querySelectorAll('image.brushLayer[data-col]')].some((im) => !bt.has((im.getAttribute('data-col') || '').toUpperCase()))) {
@@ -605,10 +608,12 @@ function renderAnimFrameBody(t) {
   } else {
     teardownBlind();
     // 번짐 — 베이스색에서 목표색으로
+    const chg = chgPlan();   // 색 바뀌기(js/anim-change.js)
     for (const [id, arr] of zoneEls) {
       const target = F[id];
       let col = S.base;
-      if (target) { const p = colProg[target.toUpperCase()]; col = p === undefined ? target : mixHex(S.base, target, p); }
+      if (chg.has(id)) col = chgFillAt(chg.get(id), t, colProg);
+      else if (target) { const p = colProg[target.toUpperCase()]; col = p === undefined ? target : mixHex(S.base, target, p); }
       for (const { el: e, inset } of arr) e.setAttribute('fill', overlap[id] ? wrnStripeFill(svg, overlap[id], inset ? S.insets[inset].s : S.map.s, colProg, null, inset) : col);
     }
   }
@@ -743,6 +748,7 @@ function animOff() {
   _exportingFrames = false; showExportMask(false);   // 추출 종료 — 미리보기 캔버스 갱신 재개, 가리개 제거
   clearExportCache();          // 추출 정적 레이어 캐시 비움(다음 추출은 새로 굽는다)
   typhoonProg = null; typhoonCmpProg = null; typhoonLabelAnim = null;   // 태풍 애니 상태 초기화(정지 시 완전표시로 복구)
+  chgOff();
   teardownBlind();   // 블라인드 복제·클립을 먼저 걷어낸다
   clearVfEnter();    // VF 진입 슬라이드/페이드 잔재 제거
   restoreCamMap();   // 카메라로 바꾼 S.map을 작업 뷰로 되돌린다

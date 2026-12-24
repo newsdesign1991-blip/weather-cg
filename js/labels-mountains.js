@@ -206,6 +206,7 @@ function swapRamp(name) {
   for (const s of BS) s.col = conv(s.col);
   // 애니 트랙 key(=색)도 같이 — 안 그러면 번짐/블라인드가 새 색을 못 찾아 처음부터 꽉 차거나, 타임라인을 열 때 트랙이 통째로 지워진다(recolorBul과 같게)
   for (const tr of anim().tracks) if (tr.kind === 'fill' || tr.kind === 'brush') { const n = map.get((tr.key || '').toUpperCase()); if (n) tr.key = n.toUpperCase(); }
+  chgRecolor(conv);
   for (const s of bulSpecs) { const n = map.get((s.col || '').toUpperCase()); if (n) s.col = n; }
   renderFills(); renderBrush(); renderLabels(); refreshPanel(); buildTimeline();
   renderBulList(); saveWork();

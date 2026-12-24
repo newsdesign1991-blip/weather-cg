@@ -101,7 +101,7 @@ function aeWarningFillDefs() {
     .map((g) => ({ ...g, ids: Array.from(g.ids) }));
 }
 async function aeWarningFillBlob(def, part, opt) {
-  const ids = new Set(def.ids);
+  const chg = chgPlan(), ids = new Set(def.ids.filter((id) => !chg.has(id)));   // 색이 바뀌는 구역은 제 레이어로(aeChgBlob)
   const overlap = typeof wrnOverlapPlan === 'function' ? wrnOverlapPlan() : {};
   return svgBlob((c) => {
     keepLayers(c, ['L_sea', 'L_map']);
@@ -121,8 +121,16 @@ async function aeWarningFillBlob(def, part, opt) {
   }, false, opt);
 }
 // 색 하나만 칠한 투명 PNG (그 색만 따로 페이드인시키려고)
-async function aeFillBlob(col, part, opt) {
-  const F = fills(); const U = col.toUpperCase();
+async function aeFillBlob(col, part, opt, chgOnly) {
+  const F0 = chgBaseFills(), chg = chgPlan(), F = chgOnly ? Object.fromEntries(Object.entries(F0).filter(([id]) => chg.has(id))) : F0;   // 색이 바뀌는 구역은 바뀌기 전 색으로
+  return aeZoneBlob(col, F, chgOnly ? {} : S.seaFills, part, opt);
+}
+// 색 바뀌기 하나 — 새 색 판(바뀌기 전 색 위에 같은 시간·곡선으로 페이드인 = 화면의 섞임과 같다)
+async function aeChgBlob(tr, part, opt) {
+  return aeZoneBlob(tr.to, Object.fromEntries([...chgIds(tr, chgPlan())].map((id) => [id, tr.to])), {}, part, opt);
+}
+async function aeZoneBlob(col, F, sea, part, opt) {
+  const U = col.toUpperCase();
   return svgBlob((c) => {
     keepLayers(c, ['L_sea', 'L_map']);
     c.querySelector('#L_map')?.removeAttribute('filter');   // 색칠 레이어엔 지도 그림자(#shadowF) 빼기
@@ -135,7 +143,7 @@ async function aeFillBlob(col, part, opt) {
       z.setAttribute('fill', (fc && fc.toUpperCase() === U) ? fc : 'none');
     });
     c.querySelectorAll('#seaT .sea').forEach((p) => {
-      const sc = S.seaFills[p.dataset.id];
+      const sc = sea[p.dataset.id];
       p.setAttribute('fill', (sc && sc.toUpperCase() === U) ? sc : 'none');
       p.setAttribute('stroke', 'none'); p.removeAttribute('mask'); p.removeAttribute('opacity');
     });
@@ -362,7 +370,7 @@ function aeBleedBox(m0, ks) {
 }
 // 인셋에 무엇이 있나(카메라 때 고정 레이어를 따로 만들지) — 칠 색·존 id·브러쉬 색·경계선
 function aeInsetInfo() {
-  const F = fills(), out = { any: false, fills: new Set(), ids: new Set(), brush: new Set(), lines: false };
+  const F = chgBaseFills(), out = { any: false, fills: new Set(), ids: new Set(), brush: new Set(), lines: false };
   const gi = document.getElementById('gInsets'); if (!gi) return out;
   for (const z of gi.querySelectorAll('.zone')) { out.any = true; out.ids.add(z.dataset.id); const c = F[z.dataset.id]; if (c) out.fills.add(c.toUpperCase()); }
   for (const im of gi.querySelectorAll('image.brushLayer[data-col]')) out.brush.add((im.getAttribute('data-col') || '').toUpperCase());
@@ -619,7 +627,7 @@ async function sendToAE() {
       };
       for (const L of plan.slice().reverse()) {
         if (L.gone || L.kind === 'oldText' || L.kind === 'camera' || L.kind === 'vfEnter') continue;   // VF 진입은 spec.vfEnter, 카메라는 spec.camera
-        if (!taDone && L.kind !== 'fill' && !(L.kind === 'static' && L.sub === 'bg')) await addTa();
+        if (!taDone && L.kind !== 'fill' && L.kind !== 'chg' && !(L.kind === 'static' && L.sub === 'bg')) await addTa();
         const fade = fadeOf(L);
         if (L.kind === 'static') {
           if (L.sub === 'bg') {
@@ -647,12 +655,18 @@ async function sendToAE() {
         if (L.kind === 'fill') {
           const fd = fade && blindsOn ? Object.assign({}, fade, { blinds: blindsOf(blindPitch() * (+S.map.s || 1)) }) : fade;
           const nm = L.wrnDef ? '특보_' + L.wrnDef.name : '색칠_' + ((MAP.styles[S.style] || {}).data && L.name && L.name !== L.key ? L.name : L.key.replace('#', ''));
-          const mk = (part, opt) => (L.wrnDef ? aeWarningFillBlob(L.wrnDef, part, opt) : aeFillBlob(L.key, part, opt));
+          const mk = (part, opt) => (L.wrnDef ? aeWarningFillBlob(L.wrnDef, part, opt) : aeFillBlob(L.key, part, opt, L.chgOnly));
           if (!cam) addImg(nm, await mk(), fd);
           else {
             addImg(nm, await mk('move', mvOpt()), fd, mvX());
             if (L.wrnDef ? L.wrnDef.ids.some((id) => ins.ids.has(id)) : ins.fills.has(String(L.key).toUpperCase())) addImg(nm + '_인셋', await mk('fix'), fd, fixX);
           }
+          continue;
+        }
+        if (L.kind === 'chg') {   // 색 바뀌기 — 새 색이 앞 색 위에 덮인다
+          const nm = '색바뀜_' + chgName(L.track).slice(0, 20);
+          if (!cam) addImg(nm, await aeChgBlob(L.track), fade);
+          else { addImg(nm, await aeChgBlob(L.track, 'move', mvOpt()), fade, mvX()); if ([...chgIds(L.track, chgPlan())].some((id) => ins.ids.has(id))) addImg(nm + '_인셋', await aeChgBlob(L.track, 'fix'), fade, fixX); }
           continue;
         }
         if (L.kind === 'brush') {   // 브러쉬 덧칠 — 색별 레이어(색칠 위, 경계선 아래). 블라인드 모드에서도 화면은 불투명 페이드.

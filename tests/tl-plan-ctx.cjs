@@ -17,8 +17,9 @@ const constSrc = (name) => {
 };
 const FNS = ['tlFps', 'tlNomFps', 'tlFrameOf', 'tlQuant', 'tlFrameDur', 'tlPad', 'tlIsDropFps', 'tlFramesToTC', 'tlFmtTC', 'tlFmtShort', 'tlParseTime',
   'tlLegendNames', 'tlLayerPlan', 'tlSpanNow', 'tlSetSpan', 'tlDragCalc', 'tlEnsureTrack', 'tlSnapTargets', 'tlSnapNear', 'timelineSnapTimes',
-  'trackInfo', 'syncTyphoonSpan', 'ensureTyphoonKeys', 'typhoonLabels', 'autoTrackPlan', 'animTouchedCount', 'stateForSave'];
-const CONSTS = ['ANIM_START', 'ANIM_VF_ENTER_LEN', 'VF_ENTER_FRAMES', 'ANIM_FILL_LEN', 'ANIM_LABEL_LEN', 'TL_CAM_COL', 'TL_DEF_LEN', 'hex2rgb', 'lumOf', 'animStart', 'camKeysRotate', 'CAM3D_DEFAULT'];
+  'trackInfo', 'syncTyphoonSpan', 'ensureTyphoonKeys', 'typhoonLabels', 'autoTrackPlan', 'animTouchedCount', 'stateForSave',
+  'chgPlan', 'chgBaseFills', 'chgLabelStart', 'chgFillAt', 'dropStaleTracks'];
+const CONSTS = ['ANIM_START', 'ANIM_VF_ENTER_LEN', 'VF_ENTER_FRAMES', 'ANIM_FILL_LEN', 'ANIM_LABEL_LEN', 'TL_CAM_COL', 'TL_DEF_LEN', 'hex2rgb', 'lumOf', 'animStart', 'camKeysRotate', 'CAM3D_DEFAULT', 'chgUp', 'chgIds', 'chgName', 'chgKey'];
 
 // S를 받아 계획 컨텍스트를 만든다. opt.warnDefs = 특보 정의(aeWarningFillDefs 대신), opt.legend = 범례 항목,
 // opt.ver = 기능 확장팩(헬퍼) 버전(없으면 새 헬퍼 — 'AE 차이'·블리드가 버전에 따라 다르다)
@@ -87,7 +88,7 @@ function aeCtx(S, opt = {}) {
     // 카메라가 있으면 이동/고정 부분을 나눠 굽는다(part) — 표시 문자열에 '@part'
     aeBaseBlob: async (p) => 'base' + part(p), aeLinesBlob: async (p) => 'lines' + part(p), aeVfBarBlob: async () => 'vfbar',
     aeMtnBlob: async (base, id) => (base ? 'mtnBase' + (id == null ? '' : '@' + (id instanceof Set ? 'free' : id)) : 'mtn:' + id), aeFillBlob: async (col, p) => 'fill:' + col.toUpperCase() + part(p),
-    aeWarningFillBlob: async (d, p) => 'wrn:' + d.key + part(p), aeBrushBlob: async (col, p) => 'brush:' + col.toUpperCase() + part(p),
+    aeChgBlob: async (tr, p) => 'chg:' + tr.key + part(p), aeWarningFillBlob: async (d, p) => 'wrn:' + d.key + part(p), aeBrushBlob: async (col, p) => 'brush:' + col.toUpperCase() + part(p),
     // 인셋에 있는 것(S.insets = { any, fills, ids, brush, lines }) · 노말 VF 패널 클립(S.vfClip이면 고정 사각형)
     aeInsetInfo: () => { const i = S.insets || {}; return { any: !!i.any, fills: new Set((i.fills || []).map(up)), ids: new Set(i.ids || []), brush: new Set((i.brush || []).map(up)), lines: !!i.lines }; },
     aeVfMaskRect: () => (vf() && S.vfClip ? { x: 1012, y: 80, w: 880, h: 920 } : null),

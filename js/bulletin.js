@@ -764,6 +764,7 @@ function recolorBul(oldCol, newCol) {
   for (const b of S.labels) if ((b.fill || '').toUpperCase() === oldCol) b.fill = newCol;
   const A = anim();
   for (const tr of A.tracks) if (tr.kind === 'fill' && (tr.key || '').toUpperCase() === oldCol) tr.key = newCol;
+  chgRecolor((c) => (chgUp(c) === oldCol ? newCol : c));
   for (const s of bulSpecs) if ((s.col || '').toUpperCase() === oldCol) s.col = newCol;
   for (const m of S.mtns || []) if (m.bul && (m.col || '').toUpperCase() === oldCol) m.col = newCol;   // 통보문이 만든 산(▲)도 같은 색이면 함께
   renderFills(); renderMtns(); renderLabels(); refreshPanel(); buildTimeline();
