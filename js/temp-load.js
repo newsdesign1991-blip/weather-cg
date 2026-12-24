@@ -588,7 +588,8 @@ function taClearBul() {
 // 날짜 글자(자동 문구일 때만) — '20일'·'20일 15시'·'20일 12~15시'·'19~20일'·'내일~모레' 꼴인 글자를 txt 로. 바꿨으면 true
 const TA_DATE_RE = /^(?:(?:오늘|내일|모레|글피|어제)(?:\s*[~∼-]\s*(?:오늘|내일|모레|글피))?|\d{1,2}\s*(?:일\s*)?(?:[~∼-]\s*\d{1,2}\s*)?일(?:\s*\d{1,2}\s*(?:시\s*)?(?:[~∼-]\s*\d{1,2}\s*)?시)?)$/;
 function taSetDate(txt) {
-  const dt = S.texts.find((x) => !x.off && TA_DATE_RE.test(String(x.txt || '').trim()));
+  const dt = S.texts.find((x) => !x.off && TA_DATE_RE.test(String(x.txt || '').trim())), one = !dt && S.texts.find((x) => !x.off && x.two && titleTwo(x) && TA_DATE_RE.test(x.two[0]));
+  if (one && one.two[0] !== txt) { setTitleTwo(one, 0, txt); return true; }   // VF — 날짜와 제목을 한 줄로 이은 것
   if (!dt || dt.txt === txt) return false;
   dt.txt = txt; delete dt.runs;
   return true;
@@ -625,7 +626,7 @@ function taPaintPick() {
   taClearBul();
   // 제목·단위·날짜 — 자동 문구일 때만(사용자가 고친 제목은 그대로)
   const tx = autoTitleTexts(it.max ? '낮 최고기온' : '아침 최저기온', '단위 : ℃') | taSetDate(`${it.day}일`);
-  if (tx) renderTexts();
+  if (tx) { renderTexts(); titleUnitAside(); }
   refreshPanel();
   renderLegend();   // 바람·강수량을 칠했다가 기온을 칠하면 앞 범례가 남았다(12-22)
   const vs = Object.values(vals), lo = Math.min(...vs), hi = Math.max(...vs);

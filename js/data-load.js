@@ -153,7 +153,7 @@ function dataTitleFor(st, info) {
 }
 function dataAutoTitle(st, info) {
   const tu = dataTitleFor(st, info);
-  if (tu && autoTitleTexts(tu[0], tu[1]) && typeof renderTexts === 'function') renderTexts();
+  if (tu && autoTitleTexts(tu[0], tu[1]) && typeof renderTexts === 'function') { renderTexts(); titleUnitAside(); }
 }
 function lifeApply(info) {
   dataAutoTitle('life', info);

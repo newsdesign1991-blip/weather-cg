@@ -31,8 +31,11 @@ function buildResBtns() {
       if (animT != null) { animStop(); animOff(); }   // 애니 프리뷰 중이었으면 종료 — VF 진입 슬라이드/페이드 잔재 제거
       const oldStart = animStart();   // 해상도별 기본 시작 시각(바꾼 뒤 타임라인 알림 줄용)
       pushUndo();
+      // 하던 작업이면 제목 글자는 지금 것(12-24 사용자). 시작 화면에서 처음 고를 때는 배치의 예시 제목, 제목을 숨겨 둔 태풍 지도는 지킬 제목이 없으니 배치 그대로
+      const words = startScreenOn() || (isTyphoon() && !S.texts.some((t) => !t.off && /^t[12]$/.test(t.id))) ? null : JSON.parse(JSON.stringify(S.texts));
       S.res = k;
-      const applied = applyPreset();
+      const applied = applyPreset(), kept = applied && !!words;
+      if (kept) keepTitleWords(words, S.texts, 1);
       // 노말 VF 기본값: 내가 직접 저장한 VF 배치가 아직 없으면 라벨 92%·산 70%로 시작(사용자 요청 기본값).
       // (배포 기본배치가 있어도, 내가 저장 전까진 이 값으로 시작 → 저장하면 그 값이 유지된다.)
       if (k === '1920x1080-vf') {
@@ -42,6 +45,7 @@ function buildResBtns() {
       } else if (!applied) renderAll();   // 배치가 없어도 다시 그린다 — VF에서 나올 때 VF 축소(#L_vfScale transform)·이동 핸들이 남지 않게
       buildBgBtns(); syncPanelFromState();   // 화면마다 배경 목록이 달라(VF 배경은 VF에서만) 다시 그리고 패널 동기화
       renderBg(); markResBtns();
+      if (kept) { renderTexts(); titleUnitAside(); addedLinesInside(); }
       if (k === '1920x1080-vf' && S.legend && S.legend.on) ensureLegendInVfPanel();   // VF 범례가 패널 밖이면 안으로
       if (typeof tlNote === 'function') tlNote();   // 해상도마다 렌더 안내가 다르다
       updateFrameGuideLabel();                       // 프레임 가이드 라벨·비율도 새 해상도로

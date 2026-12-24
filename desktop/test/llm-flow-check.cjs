@@ -1,6 +1,7 @@
 // AI 연결 끝까지 점검(12-21) — 앱(점검 모드, 숨김 창)을 띄우고 설정에서 켜고 Codex 설정에 등록한 뒤, 그 설정에 적힌 다리 exe 를
 // Codex 처럼 표준 입출력(MCP)으로 부려 본다. 사용자 앱·사용자 Codex 설정(~/.codex)은 건드리지 않는다(임시 사용자 폴더·임시 CODEX_HOME).
-// 사용: node desktop/test/llm-flow-check.cjs [--net] [--typhoon] [--min] [--shots=<폴더>] [--hold=<초>]
+// 사용: node desktop/test/llm-flow-check.cjs [--net] [--typhoon] [--min] [--shots=<폴더>] [--hold=<초>] [--exe=<구운 앱 exe>]
+//  - --exe: 개발판 대신 구운 앱(win-unpacked\날씨 CG.exe)을 점검 모드로 — 설치판에서 AI 연결 확인(12-24)
 //  - 기본: 인터넷 없이 되는 것(켜기·등록·시작 화면·칠하기·글자·라벨·되돌리기·화면·저장·끄기) — 약 1분
 //  - --typhoon: 기상청 태풍만(힌남노 기간·라벨·지명·비교 — --net 과 따로 돌릴 수 있게)
 //  - --net: 기상청에서 진짜로 특보·통보문·기온·미세먼지를 받아 칠한다(이 점검용 헬퍼를 빈 포트에 따로 띄운다)
@@ -19,7 +20,7 @@ const DESK = path.resolve(__dirname, '..'), ROOT = path.resolve(DESK, '..');
 const ELECTRON = path.join(DESK, 'node_modules', 'electron', 'dist', 'electron.exe');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
-const TYP = args.includes('--typhoon'), NET = args.includes('--net'), LIVE = NET || TYP, MIN = args.includes('--min'), SHOTS = opt('shots', ''), HOLD = +opt('hold', 0) || 0;
+const TYP = args.includes('--typhoon'), NET = args.includes('--net'), LIVE = NET || TYP, MIN = args.includes('--min'), SHOTS = opt('shots', ''), HOLD = +opt('hold', 0) || 0, EXE = opt('exe', '');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const fails = [], steps = [];
@@ -65,9 +66,10 @@ function mcp(exe) {
   const before = 'model = "x"\r\n\r\n# 남의 묶음\r\n[mcp_servers.other]\r\ncommand = \'C:\\a.exe\'\r\n\r\n[projects."d:\\\\x"]\r\ntrust_level = "trusted"\r\n';
   fs.writeFileSync(path.join(codex, 'config.toml'), before);
   const port = await freePort();
-  app = spawn(ELECTRON, ['.', `--remote-debugging-port=${port}`], {
-    cwd: DESK, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
-    env: { ...process.env, WCG_APP_DIR: ROOT, WCG_TEST: '1', WCG_TEST_SIZE: '1600x900', WCG_TEST_CODEX_HOME: codex, ...(MIN ? { WCG_TEST_SHOW: '1' } : {}), ...(LIVE ? { WCG_TEST_DATA_FETCH: '1', WCG_TEST_DATA_KEY: '1' } : {}) },
+  const env0 = { ...process.env }; if (EXE) for (const k of ['WCG_APP_DIR', 'ELECTRON_RUN_AS_NODE']) delete env0[k];   // 구운 앱은 자기 안의 웹앱 그대로
+  app = spawn(EXE || ELECTRON, [...(EXE ? [] : ['.']), `--remote-debugging-port=${port}`], {
+    cwd: EXE ? path.dirname(EXE) : DESK, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+    env: { ...env0, ...(EXE ? {} : { WCG_APP_DIR: ROOT }), WCG_TEST: '1', WCG_TEST_SIZE: '1600x900', WCG_TEST_CODEX_HOME: codex, ...(MIN ? { WCG_TEST_SHOW: '1' } : {}), ...(LIVE ? { WCG_TEST_DATA_FETCH: '1', WCG_TEST_DATA_KEY: '1' } : {}) },
   });
   let mainLog = ''; app.stdout.on('data', (d) => { mainLog += d; }); app.stderr.on('data', (d) => { mainLog += d; });
   let page = null;
@@ -230,6 +232,21 @@ function mcp(exe) {
         await press('dark'); const b2 = await st(); ok('단추로 다시 어두운 모드 — 제목 그대로', b2[1] === 0 && String(b2[0]) === String(b0[0]), b2); ok('단추 두 번 = 되돌리기 두 칸', (await ev('undoStack.length')) === n0 + 2, [n0, await ev('undoStack.length')]);
         await c.call('undo', { steps: 2 }); ok('되돌려도 제목 그대로', String((await st())[0]) === String(b0[0]), await st());
         await c.call('set_scene', { cg: 'vf' }); await press('light'); const v = await st(); ok('VF 에서 단추로 밝은 모드 — 제목 그대로, 단위와 안 겹침', v[1] === 1 && /내일 낮 기온/.test(String(v[0])) && (await ev("(() => { const a = itemRect('text', 't1'), b = itemRect('text', 't3'); return !b || b.x0 >= a.x1; })()")), v); await shot('btn-vf-light'); await c.call('undo', { steps: 2 }); await c.call('undo');
+      }
+      {   // 앱의 장면 설정 창에서 CG 종류만 바꿔도 제목은 그대로(12-24 사용자)
+        const st = () => ev('JSON.stringify([...document.querySelectorAll("#L_title text")].map((t) => t.textContent))').then(JSON.parse), box = (i) => ev('JSON.stringify(itemRect("text", "' + i + '"))').then(JSON.parse);
+        const kind = async (r) => { await ev('openCgSetup()'); await ev('document.querySelector(\'#resBtns button[data-res="' + r + '"]\').click()'); await ev('document.querySelector("#cgsDone").click()'); await new Promise((d) => setTimeout(d, 450)); return st(); };
+        await c.call('load_forecast', { kind: 'tm' }); await c.call('paint_forecast', { kind: 'tm', pick: 1 }); await ev('document.querySelector("#addText").click()'); await ev('(() => { const t = S.texts[S.texts.length - 1]; t.txt = "자료 : 기상청"; t.x = 1500; t.y = 1030; renderTexts(); })()');
+        const k0 = await st(), n0 = await ev('undoStack.length'); ok('시작 — 기온 제목 + 더한 줄', k0.length === 4 && /기온/.test(k0[1]), k0);
+        const kv = await kind('1920x1080-vf'); ok('장면 설정 → VF: 한 줄로 이은 지금 제목', kv[0] === k0[0] + ' ' + k0[1] && kv[1] === '℃' && kv[2] === '자료 : 기상청', kv);
+        ok('CG 종류 한 번 = 되돌리기 한 칸', (await ev('undoStack.length')) === n0 + 1);
+        const inBar = async () => { const a = await box('t1'), b = await box('t3'), x = await ev('S.texts.find((t) => t.id[0] === "x").id').then(box), e = await ev('S.vfBar.x + S.vfBar.w'); return [b.x0 >= a.x1 && b.x1 <= e && x.x1 <= e && x.x0 >= e - 705, a, b, x, e]; };
+        { const r = await inBar(); ok('VF — 단위·더한 줄이 제목 바 폭 안', r[0], r); } await shot('kind-vf');
+        await c.call('paint_forecast', { kind: 'tm', pick: 2 }); const kp = await st(); ok('VF 에서 다른 기온 — 한 줄 제목이 따라 바뀐다', kp[0] !== kv[0] && /기온$/.test(kp[0]) && kp[1] === '℃', [kv, kp]); await c.call('undo');
+        const kt = await kind('2158x1214'); ok('VF → 터치: 다시 두 줄', String(kt) === String(k0), kt); ok('터치 — 더한 줄이 화면 안', await ev('(() => { const r = itemRect("text", S.texts.find((t) => t.id[0] === "x").id); return r.x0 >= 0 && r.x1 <= 2158 && r.y1 <= 1214; })()')); await shot('kind-touch');
+        const kn = await kind('1920x1080'); ok('터치 → 노말: 그대로', String(kn) === String(k0), kn); await shot('kind-normal');
+        await c.call('set_texts', { date: '내일 12월 23일(수)', title: '전국 초미세먼지 예보 등급' }); const kl = await kind('1920x1080-vf'); { const r = await inBar(); ok('VF — 아주 긴 제목도 제목 바 안(글자를 줄인다)', r[0] && kl[0] === '내일 12월 23일(수) 전국 초미세먼지 예보 등급', [kl, r]); } await shot('kind-vf-long');
+        await kind('1920x1080'); await ev('(() => { S.texts = S.texts.filter((t) => t.id[0] !== "x"); renderTexts(); })()'); await c.call('paint_forecast', { kind: 'tm', pick: 1 });   // 뒤 단계(도시 숫자)가 쓸 기온
       }
       ok('바람을 칠했다가 기온 — 바람 범례가 안 남음', /m\/s/.test(g0) && !/m\/s/.test(await ev('document.querySelector("#L_legend").textContent')), g0);
       await c.call('zoom_map', { regions: ['강원'] }); r = await c.call('label_values', { regions: ['강원'] }); await shot('gangwon-values'); ok('도 이름 하나 = 그 도의 시군 모두, 이름은 짧게', !r.err && r.j.added.length === 18 && r.j.added.some((l) => l.title === '고성') && r.j.added.some((l) => l.title === '춘천') && !(await clash()).length, [r.text.slice(0, 700), await clash()]); await c.call('zoom_map', { reset: true }); }

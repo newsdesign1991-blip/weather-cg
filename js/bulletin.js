@@ -389,8 +389,12 @@ function autoTitleTexts(title, unit) {
   let changed = false;
   for (const t of S.texts || []) {
     if (!t || t.off) continue;
-    const s = String(t.txt || '').trim();
-    if (AUTO_TITLE_RE.test(s)) { if (s !== title) { t.txt = title; delete t.runs; changed = true; } }
+    const s = String(t.txt || '').trim(), two = t.two && titleTwo(t);   // two = VF 처럼 한 줄로 이은 [날짜, 제목](js/presets.js)
+    if (two && AUTO_TITLE_RE.test(two[1])) {
+      if (two[1] !== title) { setTitleTwo(t, 1, title); changed = true; }
+      const u = unit != null && S.texts.find((x) => x.id === 't3' && !x.off && (AUTO_UNIT_RE.test('단위 : ' + String(x.txt || '').trim()) || (x.autoBlank && !x.txt))), v = u && unit.replace(/^단위\s*:\s*/, '');   // VF 단위는 '℃'만
+      if (u && u.txt !== v) { u.txt = v; delete u.runs; changed = true; if (v) delete u.autoBlank; else u.autoBlank = 1; }
+    } else if (AUTO_TITLE_RE.test(s)) { if (s !== title) { t.txt = title; delete t.runs; changed = true; } }
     // 단위가 '' 인 항목(격자 예보 비·눈·하늘 — js/grid-load.js)은 단위 줄을 비우고 표시해 둔다(autoBlank) — 다음 자동 문구가 다시 채운다
     else if (unit != null && (AUTO_UNIT_RE.test(s) || (t.autoBlank && !s))) {
       if (s !== unit) { t.txt = unit; delete t.runs; changed = true; }
@@ -677,10 +681,10 @@ function applyBulletin(txt) {
   if (date) {
     const dateRe = /(내일|모레|오늘|어제|글피|\d{1,2}\s*[~∼\-]\s*\d{1,2}\s*일|\d{1,2}\s*일)/;
     const t = S.texts.find((x) => !x.off && dateRe.test(x.txt || ''));
-    if (t && t.txt !== date) { t.txt = date; renderTexts(); }
+    if (t && t.two && titleTwo(t)) { if (t.two[0]) { setTitleTwo(t, 0, date); renderTexts(); } } else if (t && t.txt !== date) { t.txt = date; renderTexts(); }
   }
   // 제목·단위 — 눈이면 '예상 적설량'·'단위 : cm', 비로 돌아오면 '예상 강수량'·'단위 : mm'(그 모양 글자만). 다음 불러오기 때 처음 고를 묶음도 이 종류로.
-  if (bulTitleTexts(plan.kind)) renderTexts();
+  if (bulTitleTexts(plan.kind) || date) { renderTexts(); titleUnitAside(); }
   S.bulKind = plan.kind === 'rain' ? 'rain' : 'snow';
 
   // 색 목록(그룹별). 같은 색은 renderBulList가 한 줄로 묶는다.

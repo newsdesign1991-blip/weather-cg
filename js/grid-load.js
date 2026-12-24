@@ -359,7 +359,7 @@ function gfPaintPick() {
   renderFills();
   taClearBul();
   const tx = autoTitleTexts(K.title, K.unit) | taSetDate(w.date);
-  if (tx) renderTexts();
+  if (tx) { renderTexts(); titleUnitAside(); }
   refreshPanel();
   renderLegend();   // 범례 자동 항목 = 이 항목의 보이는 단계(gfLegendItems)
   const on = taGridShown(), n = Object.keys(F).length, unit = st === 'sido' ? '시도' : '시군';

@@ -43,31 +43,61 @@ function mergeTextPos(dstArr, srcArr) {
   });
 }
 // 밝기·CG 종류를 바꾸면 앱은 그 배치를 통째로 불러와 거기 적힌 예시 제목('내일~모레 예상 강수량')까지 가져온다 → 기온 지도에 강수량 제목이 붙었다(12-22).
-// 글자는 지금 것을 지키고 모양·자리만 새 배치 것으로. old = 바꾸기 전 글줄, cur = 새 글줄(고친다). 짝 없는 새 줄은 숨기고, 제목이 한 줄인 배치(VF)면 둘째 줄을 첫 줄에 잇는다
-function keepTitleWords(old, cur) {
-  const at = new Map(cur.map((t) => [t.id, t])), UNIT = /^(mm|cm|℃|%|m\/s|등급)/;
+// 글자는 지금 것을 지키고 모양·자리만 새 배치 것으로. old = 바꾸기 전 글줄, cur = 새 글줄(고친다). 짝 없는 새 줄은 숨긴다.
+// 제목이 한 줄인 배치(VF)로 가면 둘째 줄을 첫 줄에 잇고 두 줄이던 것을 two 에 적어 둔다 → 그 글 그대로 돌아오면 다시 두 줄로.
+// moved = CG 종류가 바뀜(화면 크기가 다름) — 사용자가 더한 줄은 제목에서 떨어진 만큼을 새 제목 크기에 맞춰 옮긴다.
+const titleJoin = (a, b) => [a, b].map((s) => String(s || '').trim()).filter(Boolean).join(' ');
+const titleTwo = (t) => (t && t.two && t.txt === titleJoin(...t.two) ? t.two : null);   // 한 줄로 이은 [날짜, 제목] — 사용자가 글을 고쳤으면 없음
+function setTitleTwo(t, i, v) { t.two = i ? [t.two[0], v] : [v, t.two[1]]; t.txt = titleJoin(...t.two); delete t.runs; }   // 자동 날짜·제목이 이은 줄의 제 토막만 바꾼다
+function keepTitleWords(old, cur, moved) {
+  const clone = (t) => JSON.parse(JSON.stringify(t));
+  const at = new Map(cur.map((t) => [t.id, t])), UNIT = /^(mm|cm|℃|%|m\/s|등급)/, o1 = old.find((t) => t.id === 't1'), n1 = at.get('t1');
+  if (titleTwo(o1) && at.has('t2') && !old.some((t) => t.id === 't2')) {
+    const [a, b] = o1.two; old = old.flatMap((t) => (t === o1 ? [{ ...t, txt: a, off: t.off || !a ? 1 : 0 }, { id: 't2', txt: b, off: t.off }] : [t]));
+  }
   for (const o of old) {
     const t = at.get(o.id); let w = String(o.txt || '');
     if (!t) {
-      const one = o.id === 't2' && cur.find((x) => x.id === 't1');
       if (o.off || !w.trim()) continue;
-      if (one) one.txt = [one.off ? '' : one.txt.trim(), w.trim()].filter(Boolean).join(' '), delete one.off; else cur.push(JSON.parse(JSON.stringify(o)));
-      continue;
+      if (o.id === 't2' && n1) { const a = n1.off ? '' : n1.txt.trim(); n1.two = [a, w.trim()]; n1.txt = titleJoin(a, w); delete n1.off; continue; }
+      const c = clone(o);
+      if (moved && o1 && n1 && o1.size > 0) { const k = n1.size / o1.size; c.x = Math.round(n1.x + (o.x - o1.x) * k); c.y = Math.round(n1.y + (o.y - o1.y) * k); c.size = Math.round(o.size * k); }
+      cur.push(c); continue;
     }
     at.delete(o.id);
     if (/^단위/.test(w) && UNIT.test(t.txt)) w = w.replace(/^단위\s*:?\s*/, ''); else if (UNIT.test(w) && /^단위/.test(t.txt)) w = '단위 : ' + w;
     if (t.txt !== w) { t.txt = w; delete t.runs; }
+    if (o.two && !old.some((x) => x.id === 't2')) t.two = clone(o.two); else delete t.two;   // VF 안에서 밝기만 바꿀 때도 이어진다
     if (o.off) t.off = 1; else delete t.off;
     if (o.autoBlank) t.autoBlank = 1; else delete t.autoBlank;
   }
   for (const t of at.values()) t.off = 1;
 }
-// VF 는 단위가 제목 바로 오른쪽 같은 줄이라 제목이 길어지면 겹친다 → 겹칠 때만 제목 끝 뒤로
+// VF 는 단위가 제목 바로 오른쪽 같은 줄이라 제목이 길어지면 겹친다 → 겹칠 때(이은 제목이면 늘) 제목 끝 뒤로. 그래도 제목 바를 넘으면 둘을 같은 비율로 줄인다
 function titleUnitAside() {
   if (S.res !== '1920x1080-vf') return;
-  const t1 = S.texts.find((t) => t.id === 't1' && !t.off), t3 = S.texts.find((t) => t.id === 't3' && !t.off), a = t1 && itemRect('text', 't1'), b = t3 && itemRect('text', 't3');
-  if (!a || !b || !(b.x0 < a.x1 + 6 && a.x0 < b.x1 && b.y0 < a.y1 && a.y0 < b.y1)) return;
-  t3.x = Math.round(t3.x + a.x1 + 14 - b.x0); renderTexts();
+  const pick = (id) => S.texts.find((t) => t.id === id && !t.off && String(t.txt || '').trim()), t1 = pick('t1'), t3 = pick('t3'), bar = S.vfBar || {}, end = (+bar.x || 1118) + (+bar.w || 705) - 18;
+  const put = () => {
+    const a = t1 && itemRect('text', 't1'), b = t3 && itemRect('text', 't3');
+    if (a && b && b.y0 < a.y1 && a.y0 < b.y1 && (titleTwo(t1) || (b.x0 < a.x1 + 6 && a.x0 < b.x1))) { const dx = Math.round(a.x1 + 14 - b.x0); t3.x += dx; renderTexts(); return [a, b.x1 + dx, 1]; }
+    return a ? [a, a.x1, 0] : null;
+  };
+  const r = put(); if (!r || r[1] <= end) return;
+  const k = Math.max(0.55, (end - r[0].x0) / (r[1] - r[0].x0));
+  t1.size = Math.floor(t1.size * k); if (r[2]) { t3.size = Math.floor(t3.size * k); t3.x = t1.x + 40; }
+  renderTexts(); put();
+}
+// CG 종류가 바뀐 뒤 사용자가 더한 줄이 화면(VF 는 제목 바 폭) 밖이면 안으로
+function addedLinesInside() {
+  const vf = S.res === '1920x1080-vf', b = S.vfBar || {}, [W, H] = RES[S.res].size, x0 = vf ? (+b.x || 1118) + 16 : 20, x1 = vf ? (+b.x || 1118) + (+b.w || 705) - 16 : W - 20;
+  let n = 0;
+  for (const t of S.texts) {
+    if (t.off || /^t[123]$/.test(t.id)) continue;
+    const r = itemRect('text', t.id); if (!r) continue;
+    const dx = r.x1 > x1 ? Math.max(x1 - r.x1, x0 - r.x0) : r.x0 < x0 ? x0 - r.x0 : 0, dy = r.y1 > H - 16 ? H - 16 - r.y1 : r.y0 < 16 ? 16 - r.y0 : 0;
+    if (dx || dy) { t.x = Math.round(t.x + dx); t.y = Math.round(t.y + dy); n++; }
+  }
+  if (n) renderTexts();
 }
 // VF 제목 바: 위치·크기·on은 src(옮겨오는 쪽)에서, 그림자(농도/번짐/거리)는 dst(그 모드) 것을 유지.
 function mergeVfBar(dst, src) {

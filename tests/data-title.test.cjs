@@ -10,7 +10,7 @@ const fn = (name) => { const m = new RegExp(`function ${name}\\([^)]*\\) \\{[\\s
 const cst = (name) => { const m = new RegExp(`const ${name} = [^\\n]*;`).exec(html); assert.ok(m, name); return m[0]; };
 
 function ctx(texts) {
-  const c = { S: { texts }, renderTexts() { c.rendered = (c.rendered || 0) + 1; } };
+  const c = { S: { texts }, renderTexts() { c.rendered = (c.rendered || 0) + 1; }, titleUnitAside() {} };
   vm.createContext(c);
   vm.runInContext([cst('AUTO_TITLE_RE'), cst('AUTO_UNIT_RE'), fn('autoTitleTexts'), fn('bulTitleTexts'), fn('dataTitleFor'), fn('dataAutoTitle')].join('\n'), c);
   return c;

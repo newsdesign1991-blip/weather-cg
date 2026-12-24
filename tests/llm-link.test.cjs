@@ -15,7 +15,7 @@ const LAB = read('js/labels-mountains.js'), TYC = read('js/typhoon-core.js');
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
 const PLACE = cut(LAB, '// ===================== 라벨 자리 잡기', '// ===================== 산 표시');   // 라벨 자리 고르기(labelPlace)
 const DATES = cut(TYC, 'const _typRangeNorm =', '\n') + '\n';
-const WORDS = cut(read('js/presets.js'), 'function keepTitleWords(', '// VF 제목 바');   // 제목 글자 지키기 — 앱의 [밝은 모드] 단추도 같이 쓴다
+const WORDS = cut(read('js/presets.js'), 'const titleJoin =', '// VF 제목 바');   // 제목 글자 지키기 — 앱의 [밝은 모드] 단추도 같이 쓴다
 const SRC = read('js/llm-link.js') + '\n' + read('js/llm-map.js').replace("'use strict';", '') + '\n' + PLACE + DATES + WORDS;
 
 // 앱의 나머지는 가짜로 — 이 파일이 하는 일만 본다
@@ -144,7 +144,7 @@ test('밝기·CG 종류를 바꿔도 제목 글자는 지금 것 — 모양은 �
   const old = T3('23일', '낮 최고기온', '단위 : ℃', 1), light = T3('내일~모레', '예상 강수량', '단위 : mm', 2); light[1].runs = [1];
   api.keepTitleWords(old, light); assert.equal(show(light), '23일 | 낮 최고기온 | 단위 : ℃'); assert.ok(light.every((t) => t.x === 2) && !light[1].runs, '자리는 새 배치');
   const vf = [{ id: 't1', txt: '주말 예상 강수량' }, { id: 't3', txt: 'mm' }]; api.keepTitleWords(old, vf); assert.equal(show(vf), '23일 낮 최고기온 | ℃');
-  const back = T3('내일~모레', '예상 강수량', '단위 : mm', 3); api.keepTitleWords(vf, back); assert.equal(show(back), '23일 낮 최고기온 | (숨김) | 단위 : ℃');
+  const back = T3('내일~모레', '예상 강수량', '단위 : mm', 3); api.keepTitleWords(vf, back); assert.equal(show(back), '23일 | 낮 최고기온 | 단위 : ℃', '두 줄이던 제목은 다시 두 줄로');
   const hid = T3('가', '나', '다', 4); api.keepTitleWords([{ ...old[0], off: 1 }, old[1], old[2], { id: 'x9', txt: '사용자가 더한 줄', x: 7 }], hid); assert.equal(show(hid), '(숨김) | 낮 최고기온 | 단위 : ℃ | 사용자가 더한 줄');
 });
 
@@ -159,6 +159,25 @@ test('앱의 [밝은 모드]·[어두운 모드] 단추 — 제목 글자는 그
   c.go(true); assert.equal(show(), '23일#071251 낮 최고기온#071251 단위 : ℃#071251 서울·경기#071251'); assert.deepEqual(calls, ['undo', 'texts', 'panel'], '글자를 되돌린 뒤 화면·왼쪽 칸을 맞춘다');
   c.go(false); assert.equal(show(), '23일#FFFFFF 낮 최고기온#FFFFFF 단위 : ℃#FFFFFF 서울·경기#FFFFFF');
   saved = false; c.go(true); assert.ok(/^23일#071251 낮 최고기온/.test(show()), '저장된 배치가 없을 때도');
+});
+
+test('CG 종류를 노말 → VF → 노말 — 한 줄로 이었던 날짜·제목이 다시 두 줄로, VF 에서 고친 글은 그대로, 더한 줄은 제목 크기에 맞춰 옮긴다', () => {
+  const { api } = app(), N = () => [{ id: 't1', txt: '내일~모레', x: 138, y: 244, size: 84 }, { id: 't2', txt: '예상 강수량', x: 136, y: 350, size: 85 }, { id: 't3', txt: '단위 : mm', x: 140, y: 419, size: 31 }];
+  const V = () => [{ id: 't1', txt: '주말 예상 강수량', x: 1161, y: 212, size: 61 }, { id: 't3', txt: 'mm', x: 1554, y: 219, size: 32 }], show = (l) => l.map((t) => (t.off ? '(숨김)' : t.txt)).join(' | ');
+  const mine = N(); mine[0].txt = '23일'; mine[1].txt = '낮 최고기온'; mine[2].txt = '단위 : ℃'; mine.push({ id: 'x9', txt: '자료 : 기상청', x: 138, y: 484, size: 42 });
+  const vf = V(); api.keepTitleWords(mine, vf, 1); assert.equal(show(vf), '23일 낮 최고기온 | ℃ | 자료 : 기상청'); const add = vf[2]; assert.deepEqual([add.x, add.y, add.size], [1161, Math.round(212 + 240 * 61 / 84), Math.round(42 * 61 / 84)]);
+  const vfL = V(); api.keepTitleWords(vf, vfL); assert.equal(show(vfL), show(vf), 'VF 안에서 밝기만');
+  const back = N(); api.keepTitleWords(vfL, back, 1); assert.equal(show(back), '23일 | 낮 최고기온 | 단위 : ℃ | 자료 : 기상청'); assert.ok(!back[0].two && Math.abs(back[3].y - 484) <= 1 && Math.abs(back[3].size - 42) <= 1);
+  vf[0].txt = '내일 낮 전국 기온'; const b2 = N(); api.keepTitleWords(vf, b2, 1); assert.equal(show(b2), '내일 낮 전국 기온 | (숨김) | 단위 : ℃ | 자료 : 기상청', '고친 글은 나누지 않는다');
+});
+
+test('VF 한 줄 제목 — 다른 예보를 칠하면 날짜·제목·단위가 제 토막만 바뀐다(옛 날짜·항목이 안 남게)', () => {
+  const BUL = read('js/bulletin.js'), AUTO = cut(BUL, 'const AUTO_TITLE_RE =', '// 한 도의 시군들을'), DATE = cut(read('js/temp-load.js'), 'const TA_DATE_RE =', 'let _taLast');
+  const S = { res: '1920x1080-vf', texts: [{ id: 't1', txt: '23일 낮 최고기온', two: ['23일', '낮 최고기온'] }, { id: 't3', txt: '℃' }] }, c = { S }; vm.createContext(c); vm.runInContext(WORDS + AUTO + DATE + '\n;this.api = { autoTitleTexts, taSetDate };', c);
+  const show = () => S.texts.map((t) => t.txt).join(' | ');
+  assert.ok(c.api.autoTitleTexts('예상 강수량', '단위 : mm')); assert.ok(c.api.taSetDate('24~25일')); assert.equal(show(), '24~25일 예상 강수량 | mm');
+  c.api.autoTitleTexts('하늘 상태', ''); assert.equal(show(), '24~25일 하늘 상태 | '); c.api.autoTitleTexts('아침 최저기온', '단위 : ℃'); assert.equal(show(), '24~25일 아침 최저기온 | ℃'); assert.ok(!c.api.autoTitleTexts('아침 최저기온', '단위 : ℃'));
+  S.texts[0].txt = '내일 한파 절정'; c.api.autoTitleTexts('예상 강수량', '단위 : mm'); c.api.taSetDate('1일'); assert.equal(show(), '내일 한파 절정 | ℃', '사용자가 고친 제목은 안 건드린다');
 });
 
 test('실행 — 되돌리기 한 칸으로 묶기, 한 번에 하나, 렌더 중·그리는 중이면 거절, 없는 이름·오류는 글로', async () => {

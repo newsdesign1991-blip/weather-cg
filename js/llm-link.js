@@ -221,11 +221,9 @@ const LLM_CMDS = {
         if (!a.map && !a.cg) return llmStatus();
       } else if (!a.map || !a.cg) throw new Error('새로 시작하려면 cg 와 map 을 모두 주세요.');
     } else if (!a.map && !a.cg) throw new Error('cg 나 map 중 하나는 주세요.');
-    const words = going && (!a.map || a.map === S.style) && a.cg && LLM_CG[a.cg] !== S.res ? JSON.parse(JSON.stringify(S.texts || [])) : null;   // CG 종류만 바꿀 때
     pendingRes = a.cg ? LLM_CG[a.cg] : S.res; pendingStyle = a.map || S.style;
     applyCgSetup();
     for (let i = 0; i < 40 && startScreenOn(); i++) await llmWait(100);
-    if (words) { keepTitleWords(words, S.texts); renderAll(); titleUnitAside(); refreshPanel(); }
     const left = going && !isTyphoon() ? labelList().filter((b) => !b.off).length : 0;
     return { ...llmStatus(), ...(left ? { note: `하던 작업을 이어서 하는 중이라 앞서 단 라벨 ${left}개가 남아 있어요. 새 그림에 안 맞으면 edit_labels 로 지우거나 다시 다세요.` } : {}) };
   },
