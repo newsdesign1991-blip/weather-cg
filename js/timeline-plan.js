@@ -179,7 +179,7 @@ function tlLayerPlan(opt) {
     }
     // 블라인드 — 새 헬퍼는 AE Venetian Blinds(덮이는 비율·타이밍·곡선 같음). 띠는 화면처럼 가운데가 아니라 한쪽 끝에서 열린다
     const BLIND_DIFF = ext ? 'AE에선 블라인드 띠가 가운데가 아니라 한쪽 끝에서 열립니다(덮이는 비율·타이밍은 같음)' : 'AE에선 블라인드 대신 페이드로 들어갑니다' + OLD;
-    const mtns = (S.mtns || []).filter((m) => !m.off);
+    const mtns = shownMtns();
     for (let i = mtns.length - 1; i >= 0; i--) {
       const m = mtns[i];
       const L = lay({ id: 'mtn:' + m.id, kind: 'mtn', key: m.id, name: m.txt || '산', icon: 'mtn', col: m.col || '#888', track: findKey('mtn', m.id), animatable: true });
@@ -230,7 +230,7 @@ function tlLayerPlan(opt) {
     if (tr.kind === 'text') { lay({ id: 'text:' + tr.key, kind: 'oldText', key: tr.key, name: '옛 텍스트 트랙', note: '애니 없음', icon: 'title', col: '#888', track: tr, dim: true }); continue; }
     if (tr.kind === 'typhoon' && ty) continue;
     const info = trackInfo(tr);
-    const why = tr.kind === 'chg' ? (tr.style !== S.style ? '다른 지도의 것' : '색을 다시 칠함') : tr.kind === 'typhoon' ? '이 지도엔 없음' : tr.kind === 'fill' || tr.kind === 'brush' ? '지도에 없는 색' : (tr.kind === 'label' && S.labels.some((b) => b.id === tr.key)) ? '숨김' : '지운 대상';
+    const why = tr.kind === 'chg' ? (tr.style !== S.style ? '다른 지도의 것' : '색을 다시 칠함') : tr.kind === 'typhoon' ? '이 지도엔 없음' : tr.kind === 'fill' || tr.kind === 'brush' ? '지도에 없는 색' : (tr.kind === 'label' && S.labels.some((b) => b.id === tr.key)) ? '숨김' : (tr.kind === 'mtn' && (S.mtns || []).some((m) => m.id === tr.key && !mtnHere(m))) ? '이 지도엔 없음' : '지운 대상';
     lay({ id: 'gone:' + tr.kind + ':' + tr.key, kind: tr.kind, key: tr.key, name: tr.kind === 'fill' ? (names[String(tr.key).toUpperCase()] || tr.key) : info.name, note: why, icon: { fill: 'fill', brush: 'brush', label: 'tag', mtn: 'mtn', typhoon: 'typhoon', typcmp: 'typhoon2' }[tr.kind] || 'fill', col: info.col, track: tr, gone: true, dim: true, animatable: true });
   }
   stat('bg', '배경·지도', 'image');

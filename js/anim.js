@@ -228,7 +228,7 @@ function autoTrackPlan() {
   const live = new Set([...chgPlan().values()].flatMap((l) => l.map((x) => x[0])));
   for (const tr of A.tracks) if (live.has(tr)) tracks.push(tr);   // 색 바뀌기는 화면에서 알아낼 수 없는 것이라 있는 그대로 이어 간다
   // 산 색칠도 지도 칠처럼 애니메이션 — 그 산 색과 같은 타이밍에 번지듯/드러나듯 나온다
-  for (const m of (S.mtns || [])) if (!m.off) push('mtn', m.id, startForFill(m.col), ANIM_FILL_LEN);
+  for (const m of shownMtns()) push('mtn', m.id, startForFill(m.col), ANIM_FILL_LEN);
   // 제목 텍스트: 트랙 없음 -> 애니메이션 없이 계속 보인다. 경계선도 처음부터 그대로.
   if (!tracks.length) return { tracks, dur: A.dur, msg: '' };
   const end = Math.max(...tracks.map((x) => x.start + x.len));
@@ -564,7 +564,7 @@ function renderAnimFrameBody(t) {
     const prog = {};
     for (const c in colProg) prog[c] = colProg[c];
     const fcols = new Set(Object.values(F).map((c) => (c || '').toUpperCase()));
-    for (const m of (S.mtns || [])) { if (m.off) continue; const k = (m.col || '').toUpperCase(); if (!k || k in colProg || fcols.has(k)) continue; const v = easeOut(clamp01(progOf('mtn', m.id))); prog[k] = prog[k] == null ? v : Math.min(prog[k], v); }
+    for (const m of shownMtns()) { const k = (m.col || '').toUpperCase(); if (!k || k in colProg || fcols.has(k)) continue; const v = easeOut(clamp01(progOf('mtn', m.id))); prog[k] = prog[k] == null ? v : Math.min(prog[k], v); }
     for (const { g, key } of _animFast.groups) {
       const gp = prog[key];
       if (gp == null || gp >= 0.999) { setAttrIf(g, 'opacity', '1'); setAttrIf(g, 'mask', null); }
@@ -584,8 +584,7 @@ function renderAnimFrameBody(t) {
     // 지도 칠에 없는 산 색은 자기 '산' 트랙 진행도로 슬랫을 연다(번짐과 같은 타이밍 — 안 그러면 0초부터 다 보임).
     // 같은 색 산이 여럿이면 가장 늦은 진행도. 지도 존은 F 색만 보므로 영향 없음.
     const fcols = new Set(Object.values(F).map((c) => (c || '').toUpperCase()));
-    for (const m of (S.mtns || [])) {
-      if (m.off) continue;
+    for (const m of shownMtns()) {
       const k = (m.col || '').toUpperCase(); if (!k || k in colProg || fcols.has(k)) continue;
       const v = easeOut(clamp01(progOf('mtn', m.id)));
       prog[k] = prog[k] == null ? v : Math.min(prog[k], v);

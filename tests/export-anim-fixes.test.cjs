@@ -125,7 +125,7 @@ test('분리 추출 장수 계산은 굽기와 같은 장 목록(exportPlan)을 
   const targets = html.match(/const EXPORT_TARGETS = \[[\s\S]*?\n\];/)[0];
   assert.match(targets, /key: 'mtn'/);
   const ctx = { S: { labels: [{ id: 1, txt: '120' }, { id: 2, off: 1 }, { id: 3, txt: '80' }], mtns: [{ id: 'm' }], showBg: 1, sggOn: 1, sidoOn: 1, res: '1920x1080' }, typ: false };
-  ctx.isTyphoon = () => ctx.typ;
+  ctx.isTyphoon = () => ctx.typ; ctx.shownMtns = () => ctx.S.mtns.filter((m) => !m.off);
   ctx.fills = () => ({ a: '#FF0000' }); ctx.curStyle = () => ({}); ctx.$ = () => null; ctx.document = { querySelector: () => null };
   vm.createContext(ctx);
   const re = html.match(/const WIN_RESERVED_NAME = [^\n]*/)[0].replace('const ', 'var ');

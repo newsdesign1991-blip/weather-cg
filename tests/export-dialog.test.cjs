@@ -31,7 +31,7 @@ const pop = block(html, /<div class="cgSetupOv exOv" id="exportOv"[^>]*>/, 'div'
 function planCtx(st) {
   const ctx = Object.assign({ typ: false, labels: [], mtns: [], sea: false, fillsObj: { a: '#FF0000' }, ink: { L_legend: 1, L_title: 1, L_vfBar: 1 } }, st || {});
   ctx.S = { labels: ctx.labels, mtns: ctx.mtns, showBg: 1, sggOn: 1, realOn: 1, sidoOn: 1, res: ctx.res || '1920x1080', seaFills: {} };
-  ctx.isTyphoon = () => ctx.typ;
+  ctx.isTyphoon = () => ctx.typ; ctx.shownMtns = () => ctx.S.mtns.filter((m) => !m.off);   // 서울 지도 기준은 seoul-mountains.test.cjs
   ctx.fills = () => ctx.fillsObj; ctx.curStyle = () => ({ sea: ctx.sea });
   ctx.$ = (s) => { const id = s.slice(1); return { style: {}, childElementCount: ctx.ink[id] ? 1 : 0, querySelectorAll: () => (ctx.ink[id] ? [{ textContent: '제목' }] : []) }; };
   ctx.document = { querySelector: () => null };

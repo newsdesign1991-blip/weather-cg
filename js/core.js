@@ -193,6 +193,10 @@ if (window.REGION_MAP && MAP.styles && MAP.styles.sgg && !MAP.styles.life) {
   if (rg && Array.isArray(rg.zones) && rg.zones.length) MAP.styles.dustFcst = { label: '미세먼지 예보', zones: rg.zones, sidoLines: linesOf(rg.zones), unit: '예보 권역', data: 'dustFcst' };
 }
 const isSeoul = (st) => !!(MAP.styles[st || S.style] && MAP.styles[st || S.style].seoul);
+// 이 산이 지금 지도에 자리가 있나 — 지도에 고정한 산(anchor = 위경도·제주 인셋)은 좌표계가 다른 서울 지도에선 자리가 없다(12-24 — 한라산 ▲ 가 서울 왼쪽 아래에 남았다).
+// 자료는 지우지 않는다(전국 지도로 돌아오면 그대로). 화면·추출·영상·타임라인·AE·산 목록이 모두 이 둘을 쓴다. shownMtns = 켜져 있고 자리도 있는 산.
+const mtnHere = (m) => !(m.anchor && isSeoul());
+const shownMtns = () => (S.mtns || []).filter((m) => !m.off && mtnHere(m));
 // 서울 지도 첫 진입(저장된 배치 없음) 시 서울이 화면에 꽉 차게 기본 뷰를 잡는다. 이후 사용자가 배치·저장하면 그 값 우선.
 // 자리는 CG 종류마다 — 제목(왼쪽 위)을 비켜 오른쪽으로, 노말 VF 는 배경판 안(제목 바 아래)에(12-24 — CG 자리 그대로라 반이 잘렸다)
 function seoulView() {

@@ -19,7 +19,7 @@ const FNS = ['tlFps', 'tlNomFps', 'tlFrameOf', 'tlQuant', 'tlFrameDur', 'tlPad',
   'tlLegendNames', 'tlLayerPlan', 'tlSpanNow', 'tlSetSpan', 'tlDragCalc', 'tlEnsureTrack', 'tlSnapTargets', 'tlSnapNear', 'timelineSnapTimes',
   'trackInfo', 'syncTyphoonSpan', 'ensureTyphoonKeys', 'typhoonLabels', 'autoTrackPlan', 'animTouchedCount', 'stateForSave',
   'chgPlan', 'chgBaseFills', 'chgLabelStart', 'chgFillAt', 'dropStaleTracks'];
-const CONSTS = ['ANIM_START', 'ANIM_VF_ENTER_LEN', 'VF_ENTER_FRAMES', 'ANIM_FILL_LEN', 'ANIM_LABEL_LEN', 'TL_CAM_COL', 'TL_DEF_LEN', 'hex2rgb', 'lumOf', 'animStart', 'camKeysRotate', 'CAM3D_DEFAULT', 'chgUp', 'chgIds', 'chgName', 'chgKey'];
+const CONSTS = ['ANIM_START', 'ANIM_VF_ENTER_LEN', 'VF_ENTER_FRAMES', 'ANIM_FILL_LEN', 'ANIM_LABEL_LEN', 'TL_CAM_COL', 'TL_DEF_LEN', 'hex2rgb', 'lumOf', 'animStart', 'camKeysRotate', 'CAM3D_DEFAULT', 'chgUp', 'chgIds', 'chgName', 'chgKey', 'mtnHere', 'shownMtns'];
 
 // S를 받아 계획 컨텍스트를 만든다. opt.warnDefs = 특보 정의(aeWarningFillDefs 대신), opt.legend = 범례 항목,
 // opt.ver = 기능 확장팩(헬퍼) 버전(없으면 새 헬퍼 — 'AE 차이'·블리드가 버전에 따라 다르다)
@@ -34,7 +34,7 @@ function planCtx(S, opt = {}) {
     anim: () => S.anim,
     camKeys: () => S.anim.cam.keys,
     isTyphoon: () => S.style === 'typhoon' || S.style === 'typhoonCompare',
-    isTyphoonCompare: () => S.style === 'typhoonCompare',
+    isTyphoonCompare: () => S.style === 'typhoonCompare', isSeoul: () => S.style === 'seoul',
     fills: () => ((S.fillsByStyle ||= {})[S.style] ||= {}),
     brushStrokes: () => ((S.brushByStyle ||= {})[S.style] ||= []),
     taGridShown: () => !!(S.taGrid && S.taGrid.v && (S.style === 'sgg' || S.style === 'sido')),   // 기온 5km 격자(js/temp-load.js)
