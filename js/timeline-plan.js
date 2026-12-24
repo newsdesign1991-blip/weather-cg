@@ -57,7 +57,7 @@ function tlParseTime(str, cur, frameMode) {
 //  span:  등장 구간 [시작, 끝](초) — 막대의 진한 부분.  implicit: 트랙은 없지만 앱이 정해 쓰는 기본 등장 구간(브러쉬·비교 예보)
 //  animatable: 막대를 끌어 트랙을 만들 수 있다 · gone: 지도에서 사라진 대상의 트랙 · diff: AE에서 화면과 다르게 들어가는 점
 const TL_CAM_COL = '#D98AD0';   // AE 카메라 레이어 라벨색(분홍)
-const TL_DEF_LEN = { chg: 0.8, fill: 0.8, brush: 0.8, mtn: 0.8, label: 1.0, typcmp: 2.0 };
+const TL_DEF_LEN = { chg: 1, fill: 0.8, brush: 0.8, mtn: 0.8, label: 1.0, typcmp: 2.0 };
 // 색(대문자) → 범례 글자(특보 목록·수동 범례). 없으면 비어 있다.
 function tlLegendNames() {
   const out = {};
@@ -199,8 +199,7 @@ function tlLayerPlan(opt) {
     // 색 바뀌기 — 칠 위에 새 색이 덮인다(뒤에 바뀌는 것이 위)
     const chg = chgPlan(tracks), chgL = tracks.filter((x) => x.kind === 'chg' && chgIds(x, chg).size);
     for (const tr of chgL.slice().reverse()) {
-      const L = lay({ id: 'chg:' + tr.key, kind: 'chg', key: tr.key, name: '색 바뀜 · ' + chgName(tr), note: tr.fx === 'spread' ? '번짐' : '', icon: 'fill', col: tr.to, track: tr, animatable: true });
-      if (tr.fx === 'spread') L.diff.push('AE에선 가운데에서 번지지 않고 같은 시간에 서서히 바뀝니다');
+      lay({ id: 'chg:' + tr.key, kind: 'chg', key: tr.key, name: '색 바뀜 · ' + chgName(tr), icon: 'fill', col: tr.to, track: tr, animatable: true });
     }
     const baseF = chgBaseFills(tracks);
     // 칠 — 특보 지도는 특보마다(우선순위 높은 것이 위), 그 밖은 색마다(어두운 색이 위). 트랙은 색으로 찾는다.

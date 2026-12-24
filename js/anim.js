@@ -225,7 +225,7 @@ function autoTrackPlan() {
   // 라벨은 자기 지역 색과 같은 타이밍에 (그 색의 시작 시각). 색을 못 찾으면 첫 시작.
   const startForFill = (col) => (col && startOf[col.toUpperCase()] != null ? startOf[col.toUpperCase()] : start0);
   for (const b of S.labels) if (!b.off) { const at = chgLabelStart(b); push('label', b.id, at == null ? startForFill(b.fill) : at, ANIM_LABEL_LEN); }
-  const live = new Set([...chgPlan().values()].flatMap((l) => l.map((x) => x[0])));
+  const live = new Set([...chgPlan().values()].flat());
   for (const tr of A.tracks) if (live.has(tr)) tracks.push(tr);   // 색 바뀌기는 화면에서 알아낼 수 없는 것이라 있는 그대로 이어 간다
   // 산 색칠도 지도 칠처럼 애니메이션 — 그 산 색과 같은 타이밍에 번지듯/드러나듯 나온다
   for (const m of (S.mtns || [])) if (!m.off) push('mtn', m.id, startForFill(m.col), ANIM_FILL_LEN);
@@ -748,7 +748,6 @@ function animOff() {
   _exportingFrames = false; showExportMask(false);   // 추출 종료 — 미리보기 캔버스 갱신 재개, 가리개 제거
   clearExportCache();          // 추출 정적 레이어 캐시 비움(다음 추출은 새로 굽는다)
   typhoonProg = null; typhoonCmpProg = null; typhoonLabelAnim = null;   // 태풍 애니 상태 초기화(정지 시 완전표시로 복구)
-  chgOff();
   teardownBlind();   // 블라인드 복제·클립을 먼저 걷어낸다
   clearVfEnter();    // VF 진입 슬라이드/페이드 잔재 제거
   restoreCamMap();   // 카메라로 바꾼 S.map을 작업 뷰로 되돌린다

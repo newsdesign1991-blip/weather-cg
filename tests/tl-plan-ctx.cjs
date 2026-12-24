@@ -19,7 +19,7 @@ const FNS = ['tlFps', 'tlNomFps', 'tlFrameOf', 'tlQuant', 'tlFrameDur', 'tlPad',
   'tlLegendNames', 'tlLayerPlan', 'tlSpanNow', 'tlSetSpan', 'tlDragCalc', 'tlEnsureTrack', 'tlSnapTargets', 'tlSnapNear', 'timelineSnapTimes',
   'trackInfo', 'syncTyphoonSpan', 'ensureTyphoonKeys', 'typhoonLabels', 'autoTrackPlan', 'animTouchedCount', 'stateForSave',
   'chgPlan', 'chgBaseFills', 'chgLabelStart', 'chgFillAt', 'dropStaleTracks'];
-const CONSTS = ['ANIM_START', 'ANIM_VF_ENTER_LEN', 'VF_ENTER_FRAMES', 'ANIM_FILL_LEN', 'ANIM_LABEL_LEN', 'TL_CAM_COL', 'TL_DEF_LEN', 'hex2rgb', 'lumOf', 'animStart', 'camKeysRotate', 'CAM3D_DEFAULT', 'chgUp', 'chgIds', 'chgName', 'chgKey'];
+const CONSTS = ['ANIM_START', 'ANIM_VF_ENTER_LEN', 'VF_ENTER_FRAMES', 'ANIM_FILL_LEN', 'ANIM_LABEL_LEN', 'TL_CAM_COL', 'TL_DEF_LEN', 'hex2rgb', 'lumOf', 'animStart', 'camKeysRotate', 'CAM3D_DEFAULT', 'chgUp', 'chgIds', 'chgName', 'chgKey', 'CHG_LEN'];
 
 // S를 받아 계획 컨텍스트를 만든다. opt.warnDefs = 특보 정의(aeWarningFillDefs 대신), opt.legend = 범례 항목,
 // opt.ver = 기능 확장팩(헬퍼) 버전(없으면 새 헬퍼 — 'AE 차이'·블리드가 버전에 따라 다르다)
@@ -113,7 +113,7 @@ function aeCtx(S, opt = {}) {
     delete ctx.typhoonScreenPts; delete ctx.compareScreenPts;
     vm.runInContext(['TYPHOON_R_EARTH', 'typhoonKmToUnit', 'lerp'].map(constSrc).join('\n') + '\n' + ['projLL', 'typhoonXY', 'typhoonScreenPts', 'compareScreenPts'].map(fnSrc).join('\n'), ctx);
   }
-  vm.runInContext(['aeArrow', 'clamp01', 'rgb2hex', 'mixHex', 'EASE_BEZIER', 'EASE_VF', 'aeEaseOf', 'blindPitch', 'blindAngle', 'AE_EXT_VER'].map(constSrc).join('\n') + '\n'
+  vm.runInContext(['aeArrow', 'clamp01', 'rgb2hex', 'mixHex', 'EASE_BEZIER', 'EASE_VF', 'EASE_CHG', 'aeEaseOf', 'blindPitch', 'blindAngle', 'AE_EXT_VER'].map(constSrc).join('\n') + '\n'
     + ['vfScaledPoint', 'vfScaledSize', 'aeOutK', 'aeCamSpec', 'aeBleedBox', 'aeLeaderSpec', 'aeBlindMtnSpan', 'sendToAE'].map(fnSrc).join('\n') + '\n' + ['aePt', 'aeSz'].map(fnLine).join('\n'), ctx);
   const send = async () => { const n = caps.ae.length; await ctx.sendToAE(); return caps.ae[n] || null; };
   return { ctx, caps, send };

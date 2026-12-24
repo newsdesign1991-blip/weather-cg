@@ -1,10 +1,10 @@
-// 색 바뀌기 애니메이션(12-24 — '송파 강남 서초 → 강동 … → 영등포 양천, 옅은 빨강에서 파란색으로 번지듯이, 나머지는 빨간색') — js/anim-change.js(화면·타임라인·AE)·js/llm-anim.js(AI 명령)
+// 색 바뀌기 애니메이션(12-24 — '송파 강남 서초 → 강동 … → 영등포 양천, 옅은 빨강에서 파란색으로, 나머지는 빨간색', 1초 동안 서서히) — js/anim-change.js(화면·타임라인·AE)·js/llm-anim.js(AI 명령)
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const { planCtx, aeCtx } = require('./tl-plan-ctx.cjs');
 const js = (f) => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8').replace(/\r\n/g, '\n');
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const PINK = '#FD978F', BLUE = '#0C46DC', RED = '#FA2E1E', YEL = '#FFCE00', BASE = '#3C4875';
-const chg = (key, ids, start, o) => ({ id: 'k' + key, kind: 'chg', key, style: 'seoul', from: PINK, to: BLUE, fx: 'fade', sets: [{ name: ids[0] + '구', ids }], start, len: 0.8, ...o });
+const chg = (key, ids, start, o) => ({ id: 'k' + key, kind: 'chg', key, style: 'seoul', from: PINK, to: BLUE, sets: [{ name: ids[0] + '구', ids }], start, len: 0.8, ...o });
 const SEOUL = (tracks, F) => ({ style: 'seoul', res: '1920x1080', base: BASE, texts: [], labels: [], mtns: [], insets: {}, map: { x: 0, y: 0, s: 1 }, fillsByStyle: { seoul: F || { 송파: BLUE, 강동: BLUE, 은평: RED } }, anim: { dur: 6, fps: 29.97, reveal: 'dissolve', tracks } });
 
 test('멈춘 화면은 마지막 색, 처음에 들어오는 칠은 바뀌기 전 색 — 다시 칠하거나 지운 구역은 빠진다', () => {
@@ -15,10 +15,9 @@ test('멈춘 화면은 마지막 색, 처음에 들어오는 칠은 바뀌기 �
 });
 test('t초의 색 — 앞 색은 제 칠과 함께 들어오고, 바뀐 뒤엔 새 색, 두 번 바뀌면 이어서', () => {
   const S = SEOUL([chg('a', ['송파'], 2), chg('b', ['송파'], 4, { to: YEL })], { 송파: YEL }), c = planCtx(S);
-  Object.assign(c, { easeOut: (v) => v, easeSpread: (v) => v, trackProg: (tr, t) => Math.max(0, Math.min(1, (t - tr.start) / tr.len)), mixHex: (a, b, p) => (p <= 0 ? a : p >= 1 ? b : `${a}>${b}@${p.toFixed(2)}`), chgSpread: (tr, i, col, p) => `spread(${col}>${tr.to}@${p.toFixed(2)})` });
+  Object.assign(c, { easeOut: (v) => v, easeChg: (v) => v, trackProg: (tr, t) => Math.max(0, Math.min(1, (t - tr.start) / tr.len)), mixHex: (a, b, p) => (p <= 0 ? a : p >= 1 ? b : `${a}>${b}@${p.toFixed(2)}`) });
   const at = (t, p) => c.chgFillAt(c.chgPlan().get('송파'), t, { [PINK]: p });
   assert.equal(at(0, 0), BASE); assert.equal(at(1, 0.5), `${BASE}>${PINK}@0.50`); assert.equal(at(1.9, 1), PINK); assert.equal(at(2.4, 1), `${PINK}>${BLUE}@0.50`); assert.equal(at(3, 1), BLUE); assert.equal(at(4.4, 1), `${BLUE}>${YEL}@0.50`); assert.equal(at(9, 1), YEL);
-  S.anim.tracks[0].fx = 'spread'; assert.equal(at(2.4, 1), `spread(${PINK}>${BLUE}@0.50)`);
   S.anim.tracks[0].start = 6; assert.equal(at(5, 1), YEL, '막대를 끌어 순서가 뒤바뀌어도 마지막 색은 그대로'); assert.equal(at(9, 1), YEL);
 });
 test('자동 구성 — 앞 색·나머지 칠에 트랙이 생기고 새 색 칠 트랙은 없다, 라벨은 제 지역이 바뀔 때, 색 바뀌기는 그대로', () => {
@@ -30,11 +29,11 @@ test('자동 구성 — 앞 색·나머지 칠에 트랙이 생기고 새 색 �
   c.status = () => {}; S.anim.tracks = [...p.tracks.filter((x) => x.kind === 'chg'), { kind: 'fill', key: PINK, start: 1, len: 1 }]; c.dropStaleTracks(); assert.equal(S.anim.tracks.length, 3, '앞 색은 지도에 없는 색이지만 옛 트랙이 아니다');
 });
 test('타임라인 — 색 바뀌기 줄은 칠 위(뒤에 바뀌는 것이 위), 다시 칠하면 흐린 줄 / AE 에도 같은 순서·시간으로', async () => {
-  const S = SEOUL([chg('a', ['송파'], 2), chg('b', ['강동'], 3, { fx: 'spread' }), { id: 'f', kind: 'fill', key: PINK, start: 1, len: 0.8 }]), c = planCtx(S), L = c.tlLayerPlan({});
+  const S = SEOUL([chg('a', ['송파'], 2), chg('b', ['강동'], 3), { id: 'f', kind: 'fill', key: PINK, start: 1, len: 0.8 }]), c = planCtx(S), L = c.tlLayerPlan({});
   assert.deepEqual(plain(L.filter((x) => x.kind === 'chg' || x.kind === 'fill').map((x) => x.kind + ':' + x.key)), ['chg:b', 'chg:a', 'fill:' + RED, 'fill:' + PINK]);
-  assert.match(L.find((x) => x.key === 'b').name, /색 바뀜 · 강동구/); assert.equal(L.find((x) => x.key === 'b').diff.length, 1, '번짐은 AE 에서 서서히'); assert.equal(L.find((x) => x.key === 'a').diff.length, 0);
+  assert.match(L.find((x) => x.key === 'b').name, /색 바뀜 · 강동구/); assert.ok(['a', 'b'].every((k) => !L.find((x) => x.key === k).diff.length), 'AE 도 화면과 같다');
   const A = aeCtx(SEOUL(plain(S.anim.tracks))), spec = await A.send(), lay = spec.layers.filter((x) => /색칠|색바뀜/.test(x.name)), pic = lay.map((x) => A.caps.frames[+x.file.match(/\d+/)[0]]);
-  assert.deepEqual(plain(pic), ['fill:' + PINK, 'fill:' + RED, 'chg:a', 'chg:b']); assert.equal(lay[2].fade.start, 2); assert.equal(lay[2].fade.len, 0.8);
+  assert.deepEqual(plain(pic), ['fill:' + PINK, 'fill:' + RED, 'chg:a', 'chg:b']); assert.equal(lay[2].fade.start, 2); assert.equal(lay[2].fade.len, 0.8); assert.deepEqual(plain(lay[2].fade.ease), [33.33, 33.33], '색 바뀌기 = Easy Ease'); assert.notDeepEqual(plain(lay[0].fade.ease), plain(lay[2].fade.ease));
   c.fills().강동 = YEL; const g = c.tlLayerPlan({}).find((x) => x.key === 'b'); assert.equal(g.gone, true); assert.equal(g.note, '색을 다시 칠함');
 });
 
@@ -53,7 +52,7 @@ test('animate_colors — 순서대로·나머지 색·마지막 색이 칠해짐
   S.labels = [{ id: 'x1', txt: '송파구', fill: PINK, txtCol: '#000000' }];
   const r = run('animate_colors', { steps: [{ regions: ['송파', '강남'] }, { regions: ['강동구'] }], from: '옅은 빨강', to: '파랑', effect: 'spread', rest_color: '빨강' });
   assert.deepEqual(plain(c.fills()), { 잠실동: BLUE, 가락동: BLUE, 역삼동: BLUE, 천호동: BLUE, 불광동: RED }); assert.equal(undo.length, 1);
-  assert.deepEqual(r.color_changes.map((x) => [x.regions.join(), x.from, x.to, x.effect]), [['송파구,강남구', PINK, BLUE, 'spread'], ['강동구', PINK, BLUE, 'spread']]);
+  assert.deepEqual(r.color_changes.map((x) => [x.regions.join(), x.from, x.to]), [['송파구,강남구', PINK, BLUE], ['강동구', PINK, BLUE]]); assert.ok(r.color_changes.every((x) => Math.abs(x.end - x.start - 1) < 0.03), '한 번에 1초 — 옛 말(effect spread)이 와도 서서히');
   const fills = S.anim.tracks.filter((x) => x.kind === 'fill'); assert.ok(r.color_changes[0].start > Math.max(...fills.map((x) => x.start + x.len)), '앞 색이 다 들어온 뒤부터');
   assert.ok(Math.abs(r.color_changes[1].start - r.color_changes[0].end - 0.3) < 0.05); assert.ok(r.duration >= r.color_changes[1].end + 1.4);
   assert.equal(S.labels[0].fill, BLUE); assert.equal(S.labels[0].txtCol, '#FFFFFF');

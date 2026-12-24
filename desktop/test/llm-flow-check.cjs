@@ -264,13 +264,13 @@ function mcp(exe) {
     // ---- 색 바뀌기 애니메이션 · 서울 지도 CG 종류 바꾸기(12-24) ----
     await c.call('set_scene', { map: 'seoul', cg: 'normal' }); await ev('S.labels = []; S.anim.tracks = []; S.seoulAt = undefined; setSeoulDefaultView(); renderAll(); 1');
     const Z = "(g) => zoneEls.get(curZones().find((z) => z.gu === g).id)[0].el.getAttribute('fill')", at = (t) => ev(`(() => { renderAnimFrame(${t}); const f = ${Z}, r = ['송파구', '강동구', '양천구', '은평구'].map(f); animOff(); return r; })()`), n0 = await ev('undoStack.length');
-    r = await c.call('animate_colors', { steps: [{ regions: ['송파', '강남', '서초'] }, { regions: ['강동', '동작', '성동', '용산', '광진', '마포', '중구'] }, { regions: ['영등포', '양천'] }], from: '옅은 빨강', to: '파랑', effect: 'spread', rest_color: '빨강' });
+    r = await c.call('animate_colors', { steps: [{ regions: ['송파', '강남', '서초'] }, { regions: ['강동', '동작', '성동', '용산', '광진', '마포', '중구'] }, { regions: ['영등포', '양천'] }], from: '옅은 빨강', to: '파랑', rest_color: '빨강' });
     const cc = r.err ? [] : r.j.color_changes; ok('색 바뀌기 애니메이션 — 세 묶음 차례로, 되돌리기 한 칸', cc.length === 3 && cc[1].start > cc[0].end && cc[2].start > cc[1].end && (await ev('undoStack.length')) === n0 + 1, r.text.slice(0, 400));
     if (cc.length === 3) {
       const a = await at(cc[0].start - 0.1), b = await at((cc[0].start + cc[0].end) / 2), d = await at(cc[2].start - 0.05), e = await at(r.j.duration);
-      ok('장면 — 앞 색 → 번짐 → 차례로 파랑, 나머지는 빨강', a[0] === '#FD978F' && a[3] === '#FA2E1E' && /^url\(#chgG_/.test(b[0]) && b[1] === '#FD978F' && d[0] === '#0C46DC' && d[1] === '#0C46DC' && d[2] === '#FD978F' && e[2] === '#0C46DC' && e[3] === '#FA2E1E', [a, b, d, e]);
+      ok('장면 — 앞 색 → 가운데 색 → 차례로 파랑, 나머지는 빨강 / 한 번에 1초', a[0] === '#FD978F' && a[3] === '#FA2E1E' && cc.every((x) => Math.abs(x.end - x.start - 1) < 0.02) && /^#/.test(b[0]) && ![a[0], d[0]].includes(b[0]) && b[1] === '#FD978F' && d[0] === '#0C46DC' && d[1] === '#0C46DC' && d[2] === '#FD978F' && e[2] === '#0C46DC' && e[3] === '#FA2E1E', [a, b, d, e]);
       r = await c.call('label_regions', { items: [{ region: '강동구' }] }); ok('나중에 단 이름표도 그 지역이 바뀔 때', !r.err && Math.abs((await ev("S.anim.tracks.find((x) => x.kind === 'label').start")) - cc[1].start) < 0.02);
-      r = await c.call('view_screen', { times: [cc[0].start - 0.1, (cc[0].start + cc[0].end) / 2, cc[2].end] }); ok('여러 시각의 장면 한 장', !r.err && r.img && r.img.length > 50000 && (await ev("animT == null && !document.querySelector('.chgG')")), r.text);
+      r = await c.call('view_screen', { times: [cc[0].start - 0.1, (cc[0].start + cc[0].end) / 2, cc[2].end] }); ok('여러 시각의 장면 한 장', !r.err && r.img && r.img.length > 50000 && (await ev("animT == null")), r.text);
       if (SHOTS && r.img) fs.writeFileSync(path.join(SHOTS, 'anim.png'), Buffer.from(r.img, 'base64'));
       r = await c.call('set_animation', { action: 'play' }); await sleep(700); ok('앱에서 재생', !r.err && (await ev("animPlaying && animT > 0 && $('#timeline').classList.contains('on')")), r.text.slice(0, 200)); await c.call('set_animation', { action: 'stop' }); await ev("$('#tlClose').click()");
     }

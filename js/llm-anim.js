@@ -2,15 +2,15 @@
 'use strict';
 
 // ===================== 애니메이션(12-24) =====================
-// 사용자 의뢰 예: '송파 강남 서초 → 강동 동작 성동 … → 영등포 양천, 옅은 빨강에서 파란색으로 번지듯이, 나머지는 빨간색'
+// 사용자 의뢰 예: '송파 강남 서초 → 강동 동작 성동 … → 영등포 양천, 옅은 빨강에서 파란색으로, 나머지는 빨간색'
 const llmTlOpen = () => !!$('#timeline')?.classList.contains('on');
 const llmSec = (v) => Math.round(v * 100) / 100;
 const llmFq = (t) => { const f = +anim().fps || 29.97; return +(Math.round(t * f + 1e-6) / f).toFixed(4); };   // 프레임 경계로
 // 지금 애니메이션 한눈에 — get_status·명령 답
 function llmAnimInfo() {
-  const A = anim(), live = new Set([...chgPlan().values()].flatMap((l) => l.map((x) => x[0])));
+  const A = anim(), live = new Set([...chgPlan().values()].flat());
   if (!A.tracks.length && !camKeys().length) return null;
-  const chg = A.tracks.filter((x) => live.has(x)).map((x) => ({ regions: x.sets.map((g) => g.name), from: x.from || '바탕', to: x.to, effect: x.fx, start: llmSec(x.start), end: llmSec(x.start + x.len) }));
+  const chg = A.tracks.filter((x) => live.has(x)).map((x) => ({ regions: x.sets.map((g) => g.name), from: x.from || '바탕', to: x.to, start: llmSec(x.start), end: llmSec(x.start + x.len) }));
   return { duration: A.dur, tracks: A.tracks.length, ...(chg.length ? { color_changes: chg } : {}) };
 }
 // 만든 뒤 화면·타임라인을 맞춘다 — 타임라인이 열려 있으면 처음 장면으로
@@ -45,7 +45,7 @@ Object.assign(LLM_CMDS, {
     const color = (v) => { if (none.test(String(v).replace(/\s/g, ''))) return null; const c = llmColor(v); if (!c) throw new Error(`색을 알 수 없어요: ${v} — '#RRGGBB' 나 색 이름('옅은 빨강'도 됨)으로 주세요. 아무것도 바꾸지 않았어요.`); return c; };
     const num = (v, d, lo, hi) => (v == null || !isFinite(+v) ? d : Math.max(lo, Math.min(hi, +v))), steps = Array.isArray(a.steps) ? a.steps : [];
     steps.forEach((s, n) => {
-      const fx = (s.effect || a.effect) === 'spread' ? 'spread' : 'fade', by = new Map(), seen = new Set(), toV = s.to ?? a.to, fromV = s.from ?? a.from, toC = toV == null ? null : color(toV), fromC = fromV == null ? undefined : color(fromV);
+      const by = new Map(), seen = new Set(), toV = s.to ?? a.to, fromV = s.from ?? a.from, toC = toV == null ? null : color(toV), fromC = fromV == null ? undefined : color(fromV);
       if (toV != null && !toC) throw new Error("to 는 색이어야 해요. '없음'은 from 에만 쓸 수 있어요.");
       for (const q of s.regions || []) {
         const r = llmResolve(q, zones, []), ids = (r.ids || []).filter((id) => !zoneOf.get(id).sea && !stripes[id] && !seen.has(id));
@@ -57,7 +57,7 @@ Object.assign(LLM_CMDS, {
         const part = new Map(); for (const id of ids) { const c = now.has(id) ? now.get(id) : fromC !== undefined ? fromC : was[id] && chgUp(was[id]) !== chgUp(to) ? chgUp(was[id]) : null, k = (c || '') + '|' + to; if (!part.has(k)) part.set(k, { from: c, to, ids: [] }); part.get(k).ids.push(id); now.set(id, chgUp(to)); }   // 앞 step 에서 이미 바뀐 곳은 그 색에서 이어서
         for (const [k, v] of part) { if (!by.has(k)) by.set(k, { from: v.from, to: v.to, sets: [] }); by.get(k).sets.push({ name, ids: v.ids }); }
       }
-      if (by.size) jobs.push({ n, fx, parts: [...by.values()], start: s.start == null ? null : num(s.start, 0, 0, 120), together: s.with_previous === true, len: num(s.length ?? a.length, fx === 'spread' ? 1.4 : 0.8, 0.1, 30) });
+      if (by.size) jobs.push({ n, parts: [...by.values()], start: s.start == null ? null : num(s.start, 0, 0, 120), together: s.with_previous === true, len: num(s.length ?? a.length, CHG_LEN, 0.1, 30) });
     });
     if (bad.length) throw new Error('아무것도 바꾸지 않았어요. ' + JSON.stringify(bad));
     if (!jobs.length) throw new Error('steps 에 색이 바뀔 지역을 순서대로 주세요.');
@@ -68,7 +68,7 @@ Object.assign(LLM_CMDS, {
     if (a.rest_color != null) for (const z of zones) if (!z.sea && !mine.has(z.id)) { if (rest) F[z.id] = rest; else delete F[z.id]; }
     for (const j of jobs) for (const p of j.parts) {
       for (const g of p.sets) { for (const id of g.ids) F[id] = p.to; label.set(chgKey(g.name), p.to); }
-      chg.push({ id: 'k' + seq++, kind: 'chg', key: 'c' + seq++, style: S.style, from: p.from, to: p.to, fx: j.fx, sets: p.sets, start: 0, len: j.len, j });
+      chg.push({ id: 'k' + seq++, kind: 'chg', key: 'c' + seq++, style: S.style, from: p.from, to: p.to, sets: p.sets, start: 0, len: j.len, j });
     }
     for (const b of S.labels) { const to = [b.title, b.txt].map((t) => label.get(chgKey(t))).find(Boolean); if (to && chgUp(b.fill) !== chgUp(to)) { b.fill = to; b.txtCol = llmInk(to); } }   // 달아 둔 이름표도 새 색으로
     A.tracks = A.tracks.filter((x) => x.kind !== 'chg' || x.style !== S.style).concat(chg);

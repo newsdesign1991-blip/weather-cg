@@ -451,7 +451,7 @@ async function sendToAE() {
     const tracks = auto && auto.tracks.length ? auto.tracks : A.tracks;
     const durBase = auto && auto.tracks.length ? Math.max(+A.dur || 6, +auto.dur || 6) : (+A.dur || 6);
     const plan = tlLayerPlan({ tracks });
-    const fadeOf = (L) => { const sp = L.track ? [+L.track.start || 0, (+L.track.start || 0) + (+L.track.len || 0)] : L.implicit; return sp ? { start: +(+sp[0]).toFixed(4), len: +Math.max(0.01, sp[1] - sp[0]).toFixed(4), ease: EZ } : null; };
+    const fadeOf = (L) => { const sp = L.track ? [+L.track.start || 0, (+L.track.start || 0) + (+L.track.len || 0)] : L.implicit; return sp ? { start: +(+sp[0]).toFixed(4), len: +Math.max(0.01, sp[1] - sp[0]).toFixed(4), ease: L.kind === 'chg' ? aeEaseOf(EASE_CHG) : EZ } : null; };
     // bottom→top 순서로 레이어 구성(계획의 역순). 이미지 레이어는 uploads에 담아 순서대로 업로드, 텍스트 레이어는 파일 없이 스펙만.
     const uploads = [], specLayers = [];
     const addImg = (name, blob, fade, extra) => { const fi = uploads.length; uploads.push(blob); specLayers.push(Object.assign({ file: 'f_' + String(fi).padStart(5, '0') + '.png', name, fade: fade || null }, extra || {})); };
