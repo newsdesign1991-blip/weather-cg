@@ -249,10 +249,12 @@ function loadWork() {
   } catch (e) { return null; }
 }
 
-// 지금 [화면 × 배치 그룹]에 저장된 배치를 불러온다
-function applyPreset() {
-  const key = presetKey();
+// 지금 [화면 × 배치 그룹]에 저장된 배치를 불러온다. own = 이 그룹에 저장된 것만(없으면 지금 모습 그대로 두고 false)
+function applyPreset(own) {
   const all = loadPresets();
+  // 서울 지도는 구워 둔 배치가 없다 → 안 저장한 CG 종류로 바꾸면 이전 CG 의 배경·제목 자리가 그대로 남았다(12-24) → 그 CG 의 기본 배치를 빌리고 지도만 서울 자리로
+  const lend = !own && isSeoul() && !Object.keys(all).some((k) => k.startsWith(`${S.res}|${S.style}`));
+  const key = lend ? `${S.res}|common|${cgModeTag()}` : presetKey();
   const liveVfScale = S.vfScales && S.vfScales[vfScaleGroup()];
   let p = all[key];
   let full = !!p;
@@ -283,7 +285,7 @@ function applyPreset() {
   // 태풍은 같은 콘텐츠라 해상도가 달라도 지도 뷰·라벨 크기를 '공유'한다(라벨값이 해상도마다 달라지지 않게).
   // 태풍은 해상도끼리 지도뷰·라벨/산 크기를 '공유'하려 skip한다. 단 '처음 진입' 때는 배치의 라벨/산 크기를 그대로 써서
   // 직전 지도(특보 128% 등)의 값이 남지 않게 한다(지도뷰 map은 진입 시 setTyphoonDefaultView가 따로 처리하므로 계속 skip).
-  const skip = isTyphoon() ? (_enterTyphoonApply ? { map: 1 } : { map: 1, labScale: 1, mtnScale: 1 }) : {};
+  const skip = lend ? { map: 1, insets: 1 } : isTyphoon() ? (_enterTyphoonApply ? { map: 1 } : { map: 1, labScale: 1, mtnScale: 1 }) : {};
   if (full) {
     for (const k of PRESET_KEYS) if (p[k] !== undefined && !skip[k]) S[k] = JSON.parse(JSON.stringify(p[k]));   // 0·false 값도 복원
     applyPresetWarningColors(p, true);   // 옛 프리셋에 단계별 색이 없으면 이전 화면의 색을 남기지 않는다
@@ -293,6 +295,7 @@ function applyPreset() {
     if (p.vfBar !== undefined) S.vfBar = mergeVfBar(S.vfBar, p.vfBar);   // 위치만 따라오고 그림자는 지금 모드 것 유지
     if (p.texts) S.texts = mergeTextPos(S.texts, p.texts);
   }
+  if (lend) setSeoulDefaultView();
   bumpSeq();   // 배치에 구워진 텍스트 id와 겹치지 않게
   applyPresetVfScale(p, liveVfScale);
   // 특보 범례: 이 그룹 배치가 범례를 갖고 있으면 그대로, 없으면(옛/배포 프리셋) 기본값으로 리셋한다.

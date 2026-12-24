@@ -151,12 +151,12 @@ test('밝기·CG 종류를 바꿔도 제목 글자는 지금 것 — 모양은 �
 test('앱의 [밝은 모드]·[어두운 모드] 단추 — 제목 글자는 그대로, 더한 줄도 남고 글자색은 새 모드 것, 되돌리기 한 칸', () => {
   const MODE = cut(read('js/panels.js'), 'function setCgMode(light) {', 'function markCgMode()'), calls = [];
   const T3 = (a, b, c, col) => [{ id: 't1', txt: a, col }, { id: 't2', txt: b, col }, { id: 't3', txt: c, col }], S = { res: '1920x1080', texts: [...T3('23일', '낮 최고기온', '단위 : ℃', '#FFFFFF'), { id: 'x9', txt: '서울·경기', col: '#FFFFFF' }] };
-  let saved = true; const c = { S, status: () => {}, markCgMode: () => {}, buildBgBtns: () => {}, renderAll: () => calls.push('all'), renderTexts: () => calls.push('texts'), syncPanelFromState: () => calls.push('panel'), itemRect: () => null, pushUndo: () => calls.push('undo'),
+  let saved = true; const c = { S, status: () => {}, mapFrame: () => 1, labelsFollowMap: () => calls.push('follow'), markCgMode: () => {}, buildBgBtns: () => {}, renderAll: () => calls.push('all'), renderTexts: () => calls.push('texts'), syncPanelFromState: () => calls.push('panel'), itemRect: () => null, pushUndo: () => calls.push('undo'),
     applyCgDefaults: (l) => { S.cgLight = l; for (const t of S.texts) t.col = l ? '#071251' : '#FFFFFF'; },
     applyPreset: () => { if (!saved) return false; S.texts = T3('내일~모레', '예상 강수량', '단위 : mm', S.cgLight ? '#071251' : '#FFFFFF'); return true; } };
   vm.createContext(c); vm.runInContext(WORDS + MODE + '\n;this.go = setCgMode;', c);
   const show = () => S.texts.map((t) => t.txt + t.col).join(' ');
-  c.go(true); assert.equal(show(), '23일#071251 낮 최고기온#071251 단위 : ℃#071251 서울·경기#071251'); assert.deepEqual(calls, ['undo', 'texts', 'panel'], '글자를 되돌린 뒤 화면·왼쪽 칸을 맞춘다');
+  c.go(true); assert.equal(show(), '23일#071251 낮 최고기온#071251 단위 : ℃#071251 서울·경기#071251'); assert.deepEqual(calls, ['undo', 'texts', 'panel', 'follow'], '글자를 되돌린 뒤 화면·왼쪽 칸을 맞춘다');
   c.go(false); assert.equal(show(), '23일#FFFFFF 낮 최고기온#FFFFFF 단위 : ℃#FFFFFF 서울·경기#FFFFFF');
   saved = false; c.go(true); assert.ok(/^23일#071251 낮 최고기온/.test(show()), '저장된 배치가 없을 때도');
 });

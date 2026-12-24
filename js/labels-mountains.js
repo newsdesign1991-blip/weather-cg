@@ -402,6 +402,37 @@ const MTN_PRESETS = [
   ] },
   { label: '제주', size: 71, anchors: [ { inset: 'jeju' } ] },
 ];
+// ===================== 지도 자리가 바뀌면 라벨·산도 함께(12-24) =====================
+// CG 종류(노말·VF·터치)를 바꾸면 배치가 지도 자리·크기를 바꾸는데 라벨은 화면 자리에 남아 엉뚱한 지역을 가리켰다.
+// f0 = 바꾸기 전 mapFrame(). 지시선은 끝 점이 지도를 따라가고 상자는 그만큼 줄거나 는 거리에, 섬 상자 안의 것은 그 상자를 따라간다. 태풍 라벨은 지점에 붙어 있어 뺀다.
+const mapFrame = () => ({ x: S.map.x, y: S.map.y, s: S.map.s, box: curStyle().noInsets ? [] : Object.entries(S.insets || {}).map(([k, c]) => [k, ...c.box]) });
+function mapMover(f0, f1) {
+  const k = f1.s / f0.s, at = new Map(f1.box.map((b) => [b[0], b]));
+  const move = (x, y) => {
+    const b = f0.box.find((v) => x >= v[1] && x <= v[1] + v[3] && y >= v[2] && y <= v[2] + v[4]), n = b && at.get(b[0]);
+    return n ? [n[1] + (x - b[1]) * (n[3] / b[3]), n[2] + (y - b[2]) * (n[4] / b[4])] : [f1.x + (x - f0.x) * k, f1.y + (y - f0.y) * k];
+  };
+  return { k, move };
+}
+function labelsFollowMap(f0) {
+  const f1 = mapFrame(); if (isTyphoon() || JSON.stringify(f0) === JSON.stringify(f1)) return 0;
+  const { k, move } = mapMover(f0, f1), r1 = (v) => Math.round(v * 10) / 10, mt = (S.mtns || []).filter((m) => !m.anchor), all = (S.labels || []).concat(mt);
+  for (const b of all) {
+    if (b.pushed && b.x === b.pushed[0] && b.y === b.pushed[1]) { b.x = b.pushed[2]; b.y = b.pushed[3]; }   // 아래에서 안으로 민 것은 밀기 전 자리에서 — 돌아오면 제자리
+    delete b.pushed;
+    if (b.style === 'leader' && b.ax != null) { const [ax, ay] = move(b.ax, b.ay); b.x = r1(ax + (b.x - b.ax) * k); b.y = r1(ay + (b.y - b.ay) * k); b.ax = r1(ax); b.ay = r1(ay); } else { const p = move(b.x, b.y); b.x = r1(p[0]); b.y = r1(p[1]); }
+  }
+  renderLabels(); if (mt.length) renderMtns();
+  // 화면(노말 VF 는 배경판) 밖으로 나간 라벨은 안으로
+  const vf = S.res === '1920x1080-vf', v = S.vfBar || {}, x0 = vf ? (+v.x || 1118) + 6 : 10, x1 = vf ? (+v.x || 1118) + (+v.w || 705) - 6 : 1910, y0 = vf ? (+v.y || 134) + (+v.h || 111) + 6 : 10, y1 = vf ? 920 : 1070; let n = 0;
+  for (const b of S.labels || []) {
+    const r = !b.off && itemRect('label', b.id); if (!r) continue;
+    const dx = r.x0 < x0 ? x0 - r.x0 : r.x1 > x1 ? x1 - r.x1 : 0, dy = r.y0 < y0 ? y0 - r.y0 : r.y1 > y1 ? y1 - r.y1 : 0; if (!dx && !dy) continue;
+    b.pushed = [r1(b.x + dx), r1(b.y + dy), b.x, b.y]; b.x = b.pushed[0]; b.y = b.pushed[1]; n++;
+  }
+  if (n) renderLabels();
+  return all.length;
+}
 // 앵커 -> 현재 지도 기준 캔버스 좌표
 function mtnAnchorXY(m) {
   if (!m.anchor) return { x: m.x, y: m.y };

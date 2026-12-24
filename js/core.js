@@ -194,12 +194,21 @@ if (window.REGION_MAP && MAP.styles && MAP.styles.sgg && !MAP.styles.life) {
 }
 const isSeoul = (st) => !!(MAP.styles[st || S.style] && MAP.styles[st || S.style].seoul);
 // 서울 지도 첫 진입(저장된 배치 없음) 시 서울이 화면에 꽉 차게 기본 뷰를 잡는다. 이후 사용자가 배치·저장하면 그 값 우선.
-function setSeoulDefaultView() {
-  const bb = (window.SEOUL_MAP && window.SEOUL_MAP.bbox) || [-549, -450, 549, 450];
+// 자리는 CG 종류마다 — 제목(왼쪽 위)을 비켜 오른쪽으로, 노말 VF 는 배경판 안(제목 바 아래)에(12-24 — CG 자리 그대로라 반이 잘렸다)
+function seoulView() {
+  const bb = (window.SEOUL_MAP && window.SEOUL_MAP.bbox) || [-549, -450, 549, 450], vf = S.res === '1920x1080-vf', b = S.vfBar || {};
   const w = bb[2] - bb[0], h = bb[3] - bb[1], cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
-  const s = Math.max(0.02, Math.min(4, Math.min(1920 * 0.62 / w, 1080 * 0.74 / h)));
-  S.map.x = Math.round(960 - s * cx); S.map.y = Math.round(540 - s * cy); S.map.s = +s.toFixed(3);
+  const bx = +b.x || 1118, bw = +b.w || 705, by = (+b.y || 134) + (+b.h || 111);   // 노말 VF 배경판 폭 = 제목 바 폭, 판 아래 끝 = 926
+  const [X, Y, W, H] = vf ? [bx + bw / 2, (by + 926) / 2, bw * 0.93, (926 - by) * 0.93] : [1130, 540, 1920 * 0.62, 1080 * 0.74];
+  const s = Math.max(0.02, Math.min(4, Math.min(W / w, H / h)));
+  return { x: Math.round(X - s * cx), y: Math.round(Y - s * cy), s: +s.toFixed(3) };
 }
+// 서울 한가운데가 화면(노말 VF 는 배경판) 안에 있나 — 엉뚱한 자리는 기억하지 않는다
+function seoulInView() {
+  const b = S.vfBar || {}, vf = S.res === '1920x1080-vf', x0 = vf ? +b.x || 1118 : 0, x1 = vf ? x0 + (+b.w || 705) : 1920;
+  return S.map.x > x0 && S.map.x < x1 && S.map.y > 0 && S.map.y < 1080;
+}
+function setSeoulDefaultView() { Object.assign(S.map, seoulView()); }
 
 // S.style이 없는 스타일을 가리키면(예: seoul-map-data.js 로드 실패 + 저장값이 seoul) 시도군으로 폴백.
 const curStyle = () => MAP.styles[S.style] || MAP.styles.sgg;

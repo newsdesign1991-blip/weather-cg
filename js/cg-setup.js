@@ -33,8 +33,13 @@ function buildResBtns() {
       pushUndo();
       // 하던 작업이면 제목 글자는 지금 것(12-24 사용자). 시작 화면에서 처음 고를 때는 배치의 예시 제목, 제목을 숨겨 둔 태풍 지도는 지킬 제목이 없으니 배치 그대로
       const words = startScreenOn() || (isTyphoon() && !S.texts.some((t) => !t.off && /^t[12]$/.test(t.id))) ? null : JSON.parse(JSON.stringify(S.texts));
+      const seoul = isSeoul() && !startScreenOn() && !loadPresets()[presetKey(k)];   // 서울은 CG 종류마다 쓰던 지도 자리를 기억했다가 돌아오면 그대로(저장한 배치가 있으면 그 배치)
+      if (seoul && seoulInView()) S.seoulAt = { ...S.seoulAt, [S.res]: { x: S.map.x, y: S.map.y, s: S.map.s } };
+      const frame = mapFrame();
       S.res = k;
       const applied = applyPreset(), kept = applied && !!words;
+      if (seoul && S.seoulAt && S.seoulAt[k]) { Object.assign(S.map, S.seoulAt[k]); renderAll(); }
+      if (k !== '1920x1080-vf' && S.bg === 'bgVfDark') { S.bg = 'bg'; S.showBg = 1; }   // 배경까지 저장한 배치가 없는 CG(날씨 팀)로 나와도 VF 배경판이 안 남게
       if (kept) keepTitleWords(words, S.texts, 1);
       // 노말 VF 기본값: 내가 직접 저장한 VF 배치가 아직 없으면 라벨 92%·산 70%로 시작(사용자 요청 기본값).
       // (배포 기본배치가 있어도, 내가 저장 전까진 이 값으로 시작 → 저장하면 그 값이 유지된다.)
@@ -43,6 +48,7 @@ function buildResBtns() {
         if (!applied && !S.cgLight) { S.bg = 'bgVfDark'; S.showBg = 1; }
         renderAll();
       } else if (!applied) renderAll();   // 배치가 없어도 다시 그린다 — VF에서 나올 때 VF 축소(#L_vfScale transform)·이동 핸들이 남지 않게
+      labelsFollowMap(frame);   // 라벨·산은 지도에서 보던 그 자리로
       buildBgBtns(); syncPanelFromState();   // 화면마다 배경 목록이 달라(VF 배경은 VF에서만) 다시 그리고 패널 동기화
       renderBg(); markResBtns();
       if (kept) { renderTexts(); titleUnitAside(); addedLinesInside(); }

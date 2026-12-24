@@ -327,7 +327,7 @@ function setStyle(name) {
   let applied = true;
   if (before !== after) {
     _enterTyphoonApply = enteringTyphoon;   // 진입 때만 태풍 배치의 라벨/산 크기를 적용(직전 지도값 안 물려받게)
-    applied = applyPreset();
+    applied = applyPreset(true);   // 서울은 저장해 둔 배치가 없으면 지금 배치를 이어 쓴다(아래)
     _enterTyphoonApply = false;
     // 비교 지도에 자기 배치가 없어 단일 태풍 배치를 빌려 썼으면, 범례는 비교 지도 기본(숨김)을 지킨다
     // (비교 지도 자기 배치면 다른 CG 모드 것이어도 그대로 둔다)

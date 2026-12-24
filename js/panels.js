@@ -775,12 +775,13 @@ function applyCgDefaults(light) {
   }
 }
 function setCgMode(light) {
-  pushUndo();
+  pushUndo(); const frame = mapFrame();
   applyCgDefaults(light);
   const words = JSON.parse(JSON.stringify(S.texts || []));   // 제목 글자는 지금 것(글자색은 위에서 이 모드 색으로 바뀐 뒤라 더한 줄도 배경에 안 묻힌다)
   // 이 모드에 저장해 둔 배치가 있으면 그걸로(색·폰트·배치 전부), 없으면 방금 잡은 기본 세트로.
-  if (!applyPreset()) { markCgMode(); buildBgBtns(); syncPanelFromState(); renderAll(); }
+  if (!applyPreset(true)) { markCgMode(); buildBgBtns(); syncPanelFromState(); renderAll(); }
   else { keepTitleWords(words, S.texts); renderTexts(); titleUnitAside(); syncPanelFromState(); }
+  labelsFollowMap(frame);   // 배치를 불러오며 지도 자리가 돌아갔으면 라벨도 함께
   status(light ? 'CG 밝은 모드로 전환' : 'CG 어두운 모드로 전환');
 }
 function markCgMode() {

@@ -139,7 +139,7 @@ if (work) {
   if (typeof isTyphoon === 'function' && isTyphoon()) {
     if (defaultsChanged || slotReapply) { const ap = applyPreset(); applyTyphoonStyle(); if (!ap) setTyphoonDefaultView(); }   // 구운 태풍 뷰가 있으면 그대로, 없으면 자동맞춤
     else applyTyphoonStyle();
-  } else if (slotReapply) applyPreset();   // 슬롯 적용 직후 — 지금 화면에도 새 기본 배치가 바로 보이게
+  } else if (slotReapply) applyPreset(true);   // 슬롯 적용 직후 — 지금 화면에도 새 기본 배치가 바로 보이게
   restoreWrnRuntime();   // 특보 지도면 저장된 특보 목록·우선순위 복원(재오픈 후 편집 가능하게) — renderAll 앞이라야 자동 범례가 빈 채로 안 그려진다
   syncPanelFromState(); renderAll();
   showPresetInfo();
