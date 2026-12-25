@@ -27,7 +27,7 @@ function app(more) {
     startScreenOn: () => false, closeBusyWhat: () => '', painting: false, brushStroke: null, animPlaying: false, animT: null, updateUndoBtns: () => log.push('btns'),
     TA_DATE_RE: /^(오늘|내일|모레|\d+일)/, AUTO_TITLE_RE: /강수량|기온|적설/, AUTO_UNIT_RE: /^단위/, pushUndo: () => undoStack.push({ n: undoStack.length }), renderTexts: () => log.push('texts'), refreshPanel: () => {}, log, ...more,
   };
-  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, llmStartHTML, llmReady, llmWire, llmStart, _llm, LLM_FIRST, llmZones, llmTextOf, llmLabelGroups, llmInk, labelPlace, llmDay, llmSpan, llmLabelIdx, llmTypKey, llmTypPick, llmTypMeets, llmCityName, llmShortNames, keepTitleWords };', c);
+  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, llmStartHTML, llmReady, llmWire, llmStart, _llm, llmSubSpot, LLM_FIRST, llmZones, llmTextOf, llmLabelGroups, llmInk, labelPlace, llmDay, llmSpan, llmLabelIdx, llmTypKey, llmTypPick, llmTypMeets, llmCityName, llmShortNames, keepTitleWords };', c);
   return c;
 }
 const Z = (id, sido, zone, gu) => ({ id, sido, zone, ...(gu ? { gu } : {}) });
@@ -240,6 +240,18 @@ test('Codex로 시작 — 연결돼 있으면 바로 열고, 막 연결했으면
   assert.deepEqual((await run({ ...on }, { working: true })).log, ['open', 'scene-close']);
   const b = await run({ on: false, codex: true, registered: false, app: true }); assert.deepEqual(b.log, []); await b.click('link'); assert.deepEqual(b.log, ['set', 'reg']); assert.match(b.html(), /먼저 완전히 껐다 켜 주세요[\s\S]*Codex 새 대화 열기/); await b.click('open'); assert.equal(b.log.at(-1), 'open');
   const x = await run({ ...on }, { bad: true }); assert.match(x.log.join(), /open,copy \d+/); assert.match(x.html(), /Codex를 열지 못했어요\. 글을 복사해 뒀으니/);
+});
+
+test('지명 기본 = 부지명(작은 흰 글씨) — 자리는 점 아래, 경로·글자를 덮으면 위·오른쪽·왼쪽, 모양은 오갈 수 있다(12-25)', () => {
+  const { api } = app(), s = { x: 500, y: 500, w: 40, h: 24 }, at = (walls, busy) => { const c = api.llmSubSpot(s, walls, busy); return c.ox + ',' + c.oy; };
+  const box = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 }), below = box(492, 506, 508, 530), above = box(492, 470, 508, 494);
+  assert.equal(at([], []), '0,16'); assert.equal(at([], [[500, 500, 3000]]), '0,16', '자기 점은 안 가린다'); assert.equal(at([], [[505, 515, 1000]]), '0,-16'); assert.equal(at([below, above], []), '29,0');
+  assert.equal(at([below, above, box(510, 490, 560, 510)], []), '-29,0'); assert.equal(api.llmSubSpot({ ...s, y: 1070 }, [], []).oy, -16, '화면 밖으로 안 나간다');
+  const style = new Function(html.match(/function typhoonPlaceStyle\(pl, sub\) \{[\s\S]*?\n\}/)[0] + '; return typhoonPlaceStyle;')();
+  const p = { name: '도쿄', ox: 80, oy: -40, color: '#ff0000' }; style(p, true); assert.deepEqual({ ...p }, { name: '도쿄', ox: 0, oy: 16, color: '#FFFFFF', sub: 1 });
+  style(p, false); assert.deepEqual({ ...p }, { name: '도쿄', color: '#009afa' });
+  assert.match(html, /if \(e\.key === 'Enter'\) \{ e\.preventDefault\(\); doAdd\(true\); \}/); assert.match(SRC, /small: p\.small == null \? !old : p\.small === true/);
+  assert.match(html, /id="placeAddSub" class="pri"[^>]*>부지명<\/button><button id="placeAdd"/);
 });
 
 test('배선 — 데스크톱에서만 보이는 묶음, 부팅에서 연결, 메인·프리로드 이름, 설치판에 담김', () => {

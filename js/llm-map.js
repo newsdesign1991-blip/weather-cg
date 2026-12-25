@@ -156,16 +156,23 @@ function llmPathPts(sp) {
   sp.forEach((p, k) => { const q = sp[k + 1]; o.push([p.x, p.y, 9000]); if (!q) return; const n = Math.min(30, Math.floor(Math.hypot(q.x - p.x, q.y - p.y) / 22)); for (let i = 1; i < n; i++) o.push([p.x + (q.x - p.x) * i / n, p.y + (q.y - p.y) * i / n, 1000]); });
   return o;
 }
-// 지명 이름표 → 자리 잡을 것 { items, refs } 와 그대로 두고 비켜 갈 것 walls. move(지명)이 참인 것만 옮긴다(작은 흰 글씨는 늘 점 아래)
+// 지명 이름표 → 자리 잡을 것 { items, refs } 와 그대로 두고 비켜 갈 것 walls. move(지명)이 참인 것만 옮긴다. 부지명(작은 흰 글씨)은 선이 없어 점 바로 옆 — subs(llmSubSpot 이 아래·위·옆에서 고른다)
 function llmTypPlaces(move) {
-  const items = [], refs = [], walls = [], dots = [];
+  const items = [], refs = [], walls = [], dots = [], subs = [];
   for (const g of svg.querySelectorAll('#L_typhoonLabels [data-place-label]')) {
     const pl = (S.typhoon.places || []).find((p) => p.id === g.dataset.placeLabel), r = zoneRectRoot(g); if (!pl || !(r.x1 > r.x0)) continue;
     const [x, y] = camProjectXY(...typhoonXY(pl.lon, pl.lat)); dots.push([x, y, 3000]);
-    if (pl.sub || !move(pl)) { walls.push(r); continue; }
+    if (!move(pl)) { walls.push(r); continue; }
+    if (pl.sub) { subs.push({ pl, x, y, w: r.x1 - r.x0, h: r.y1 - r.y0 }); continue; }
     items.push({ pts: [[x, y, 1]], w: r.x1 - r.x0, h: r.y1 - r.y0, leader: true, side: true }); refs.push((p) => { pl.ox = Math.round(p.x - x); pl.oy = Math.round(p.y - y); });
   }
-  return { items, refs, walls, dots };
+  return { items, refs, walls, dots, subs };
+}
+// 부지명 글씨 자리(순수 함수) — 점 아래가 원칙, 경로·다른 글자를 덮으면 위·오른쪽·왼쪽 중 가장 덜 덮는 곳. → { ox, oy, r(차지한 네모) }
+function llmSubSpot(s, walls, busy) {
+  const at = ([ox, oy]) => ({ ox, oy, r: { x0: s.x + ox - s.w / 2, x1: s.x + ox + s.w / 2, y0: s.y + oy - s.h / 2, y1: s.y + oy + s.h / 2 } }), side = Math.round(s.w / 2 + 9);
+  const cost = ({ r }) => walls.reduce((n, b) => n + (r.x0 < b.x1 && b.x0 < r.x1 && r.y0 < b.y1 && b.y0 < r.y1 ? 20000 : 0), 0) + busy.reduce((n, [x, y, w]) => n + (x > r.x0 - 3 && x < r.x1 + 3 && y > r.y0 - 1 && y < r.y1 + 1 ? w : 0), 0) + (r.x0 < 4 || r.x1 > 1916 || r.y0 < 4 || r.y1 > 1076 ? 50000 : 0);
+  return [[0, 16], [0, -16], [side, 0], [-side, 0]].map(at).map((c) => ({ c, n: cost(c) })).reduce((a, b) => (b.n < a.n ? b : a)).c;
 }
 // 촘촘한 지점은 아이콘을 솎는다(지난 태풍은 3시간마다라 겹쳐 뭉친다) — 라벨 단 지점은 남기고, 나머지는 화면에서 42 넘게 떨어진 것만
 function llmTypThin() {
@@ -197,6 +204,7 @@ function llmTypPlace(only) {
       for (const l of c.labels || []) { const p = map[l.idx] != null && sp.find((q) => q.idx === map[l.idx]); if (!l.off && p && l._w) { items.push({ pts: [[p.x, p.y, 1]], w: l._w, h: l._h, leader: true, side: true }); refs.push((q) => { l.x = q.x; l.y = q.y; }); } }
     }
   }
+  for (const s of P.subs) { const c = llmSubSpot(s, hard, busy); s.pl.ox = c.ox; s.pl.oy = c.oy; hard.push(c.r); }   // 부지명 먼저 — 큰 이름표·날짜 라벨이 비켜 간다
   if (items.length) labelPlace(items, hard, busy.length ? busy : [[-99, -99, 1]], 1920, 1080).forEach((p, i) => refs[i](p));
 }
 // 표시 기간 켜기(빈 값이면 전체로)
@@ -332,7 +340,7 @@ Object.assign(LLM_CMDS, {
       if (p.remove === true) { if (!old) throw new Error('없는 지명이에요: ' + nm); return { old, remove: true }; }
       const ll = Number.isFinite(+p.lon) && Number.isFinite(+p.lat) && p.lon != null ? [+p.lon, +p.lat] : old ? [old.lon, old.lat] : geocodePlace(nm);
       if (!ll) throw new Error(`위치를 모르는 지명이에요: ${nm}. lon·lat(경도·위도)을 함께 주세요.`);
-      return { old, nm, ll, c, small: p.small === true };
+      return { old, nm, ll, c, small: p.small == null ? !old : p.small === true, turn: p.small != null };
     });
     const lines = (a.lines || []).map((l) => {
       const k = llmTypKey(l.name), hit = (T.compare || []).filter((c) => c.id === l.name || c.name === l.name || (k && llmTypKey(c.name).includes(k))), c = l.color ? llmColor(l.color) : '';
@@ -360,8 +368,8 @@ Object.assign(LLM_CMDS, {
     } else if (!s && a.whole !== true) fresh = new Set();
     for (const p of places) {
       if (p.remove) { T.places = T.places.filter((x) => x !== p.old); continue; }
-      const o = p.old || { id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000), name: p.nm, color: '#009afa' };
-      o.lon = p.ll[0]; o.lat = p.ll[1]; if (p.c) o.color = p.c; if (p.small && !p.old) { o.sub = 1; o.color = p.c || '#FFFFFF'; o.ox = 0; o.oy = 16; }
+      const o = p.old || { id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000), name: p.nm };   // 새 지명의 기본 = 부지명(작은 흰 점 + 흰 글씨, 12-25 사용자)
+      o.lon = p.ll[0]; o.lat = p.ll[1]; if (!p.old || (p.turn && !!o.sub !== p.small)) typhoonPlaceStyle(o, p.small); if (p.c) o.color = p.c;
       if (!p.old) (T.places ||= []).push(o); if (fresh) fresh.add(o.id);
     }
     for (const { c, col, l } of lines) { if (l.remove === true) { T.compare = T.compare.filter((x) => x !== c); continue; } if (col) c.color = col; if (l.hide != null) c.show = l.hide ? 0 : 1; if (l.label) { c.name = String(l.label); } }

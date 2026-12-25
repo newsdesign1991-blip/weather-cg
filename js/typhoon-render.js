@@ -397,6 +397,10 @@ function drawTyphoonPlaces(L, LB) {
     dot.addEventListener('pointerdown', (e) => startPlaceDotDrag(e, pl, dot, g, line, w, h));   // 원 드래그 = 위치 이동
   }
 }
+// 지명 모양 바꾸기 — sub = 부지명(흰 점 + 작은 흰 글씨, 점 아래) / 아니면 지명(원 + 색 상자 이름표 + 지시선)
+function typhoonPlaceStyle(pl, sub) {
+  if (sub) { pl.sub = 1; pl.color = '#FFFFFF'; pl.ox = 0; pl.oy = 16; } else { delete pl.sub; pl.color = '#009afa'; delete pl.ox; delete pl.oy; }
+}
 // 부지명: 작은 흰 점 + 작은 흰 글씨(박스·지시선 없음). 이름표는 점 아래 살짝, 드래그로 이동.
 function drawSubPlace(L, LB, pl, fx, fy, szBase) {
   const col = pl.color || '#FFFFFF';
@@ -461,7 +465,7 @@ function buildTyphoonPlacesPanel() {
     else { const c = xyToLonLat(960, 540); lon = c.lon; lat = c.lat; manual = true; }   // 사전에 없으면 화면 중앙에 두고 드래그로 배치
     pushUndo('place');
     const pl = { id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1000), name: q, lon, lat };
-    if (sub) { pl.sub = 1; pl.color = '#FFFFFF'; pl.ox = 0; pl.oy = 16; } else { pl.color = '#009afa'; }   // 부지명=흰색 작은 글씨(점 아래)
+    typhoonPlaceStyle(pl, sub);
     (S.typhoon.places ||= []).push(pl);
     if (inp) inp.value = '';
     renderTyphoon(); buildTyphoonPlacesPanel();
@@ -469,7 +473,7 @@ function buildTyphoonPlacesPanel() {
   };
   if (addB) addB.onclick = () => doAdd(false);
   if (addSubB) addSubB.onclick = () => doAdd(true);
-  if (inp) inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); doAdd(false); } };
+  if (inp) inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); doAdd(true); } };   // 엔터 = 기본(부지명, 12-25 사용자)
   if (sz) { sz.value = (S.typhoon && S.typhoon.placeSize) || 34; if (szV) szV.textContent = sz.value; sz.oninput = () => { pushUndo('place'); S.typhoon.placeSize = +sz.value; if (szV) szV.textContent = sz.value; renderTyphoon(); }; }
   list.textContent = '';
   for (const pl of (S.typhoon.places || [])) {
