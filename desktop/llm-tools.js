@@ -59,9 +59,9 @@ const TOOLS = [
       previous_work: { type: 'string', enum: ['resume', 'discard'], description: "시작 화면에 직전 작업이 남아 있을 때만 씁니다. resume = 그 작업을 이어서 열기, discard = 버리고 새로 시작. 반드시 사용자에게 물어보고 정하세요." },
     }) },
   { name: 'load_warnings', title: '기상특보 불러와 칠하기', annotations: EDIT,
-    description: '기상청 기상특보를 불러와 지도에 칠합니다. 특보 지도가 아니면 특보 지도로 바꿉니다. 발효 중인 특보가 없으면 칠이 비워집니다(오류 아님).',
+    description: '기상청 기상특보를 불러와 지도에 칠합니다. 특보 지도가 아니면 특보 지도로 바꿉니다. 발효 중인 특보가 없으면 칠이 비워집니다(오류 아님). 발표됐지만 아직 발효 전인 특보는 답의 upcoming 에 옵니다 — at 에 그 시각을 주면 칠합니다. not_on_map 은 지도에 자리가 없어 못 칠한 곳이니 사용자에게 알리세요.',
     inputSchema: obj({
-      at: { type: 'string', description: "기준 시각 'YYYY-MM-DD HH:MM'(한국 시각). 안 주면 지금 발효 중인 특보" },
+      at: { type: 'string', description: "기준 시각 'YYYY-MM-DD HH:MM'(한국 시각). 지난 시각도, 앞으로의 시각(사흘 뒤까지 — 예: '오늘 밤 9시 발효' 의뢰면 그날 21:00)도 됩니다. 안 주면 지금 발효 중인 특보" },
       sea: { type: 'boolean', description: '바다 특보(풍랑 등)까지 — 특보 + 해상 지도로' },
     }) },
   { name: 'load_bulletin', title: '단기예보 통보문 불러오기', annotations: READ,

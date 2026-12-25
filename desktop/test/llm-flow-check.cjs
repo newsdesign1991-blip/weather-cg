@@ -219,7 +219,10 @@ function mcp(exe) {
     }
     if (NET) {
     r = await c.call('load_warnings', { sea: false }); ok('특보 불러와 칠하기', !r.err && r.j.result, [r.ms, r.text.slice(0, 700)]); await shot('warnings');
-    r = await c.call('load_warnings', { at: '2026-08-05 14:00' }); ok('지난 시각 특보', !r.err && r.j.warnings.length, [r.ms, r.text.slice(0, 500)]); await shot('warnings-past');
+    { const d = new Date(Date.now() + 9 * 3600e3 + 6 * 3600e3).toISOString(); r = await c.call('load_warnings', { at: d.slice(0, 10) + ' ' + d.slice(11, 13) + ':00', sea: true }); ok('앞으로의 시각 특보(여섯 시간 뒤)', !r.err && /발효 예정/.test(r.j.note), [r.ms, r.text.slice(0, 500)]); await shot('warnings-later');
+      const off = r.err ? [] : r.j.warnings.flatMap((w) => w.not_on_map || []); ok('지도에 자리가 없는 육지 특보구역 없음', !off.some((n) => !/바다$/.test(n)), off);
+      r = await c.call('load_warnings', { at: '2035-01-01 09:00' }); ok('사흘 뒤를 넘으면 안내', r.err && /사흘/.test(r.text), r.text); }
+    r = await c.call('load_warnings', { at: '2026-08-05 14:00', sea: false }); ok('지난 시각 특보', !r.err && r.j.warnings.length, [r.ms, r.text.slice(0, 500)]); await shot('warnings-past');
     { const nm = r.j.warnings.map((w) => w.name), one = nm[0]; r = await c.call('filter_warnings', { only: [one] }); await shot('warnings-only'); ok('한 종류만 보기', !r.err && r.j.warnings.filter((w) => w.shown).map((w) => w.name).join() === one, [nm, r.text.slice(0, 300)]); r = await c.call('filter_warnings', { only: ['없는특보'] }); ok('없는 특보 이름은 안내', r.err && /지금/.test(r.text), r.text.slice(0, 200)); await c.call('undo'); }
     const b = await c.call('load_bulletin'); ok('통보문 목록', !b.err, [b.ms, b.text.slice(0, 700)]);
     if (b.j && b.j.choices && b.j.choices.length) { const u1 = await u(); r = await c.call('paint_bulletin', { pick: 0 }); ok('통보문 칠하기 · 숫자 라벨 · 되돌리기 한 칸', !r.err && (await u()) === u1 + 1 && (await ev('S.labels.some((b) => b.bul)')), [r.ms, r.text.slice(0, 500)]); await shot('bulletin'); }

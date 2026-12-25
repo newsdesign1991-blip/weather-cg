@@ -435,3 +435,30 @@ test('불러오는 중 카드 — 늦으면 다시 요청하는 중(헬퍼가 �
   assert.match(wrnResultView({ kind: 'busy', slow: 2 }).lines[0], /^20초가 지나도/);
   for (const v of [s1, s2]) { assert.deepEqual(plain(v.actions), []); assert.doesNotMatch(v.title + v.lines.join(''), /특보가 없/); }
 });
+
+// 12-25 신고 '기상청 자료 191곳인데 161곳만 칠해져요' — 2026-11-25 기상청이 전남·광주 번호를 바꾸고(L118…) 먼바다 넷을 나눴다
+test('전남광주통합시 새 구역 번호 — 앱 지도의 같은 땅으로, 이름이 서로 맞음', () => {
+  const c = ctx(), w = { window: {} }; vm.createContext(w); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'map-data.js'), 'utf8'), w);
+  const ids = plain(vm.runInContext('WRN_ID_NOW', c)), split = plain(vm.runInContext('WRN_SPLIT', c)), zones = new Map([...w.window.KOREA_MAP.styles.warn.zones, ...w.window.KOREA_MAP.sea].map((z) => [z.id, z.zone]));
+  assert.equal(Object.keys(ids).length, 34); assert.equal(new Set(Object.values(ids)).size, 34);
+  // 기상청 구역표(wrn_reg, 2026-12-25)의 이름
+  const now = { L1180110: '광주서부', L1180120: '광주동부', L1180200: '담양', L1180300: '장성', L1180400: '화순', L1180500: '보성', L1180600: '여수', L1180700: '광양', L1180800: '순천', L1180900: '장흥', L1181000: '강진', L1181100: '영암', L1181200: '함평',
+    L1181300: '목포', L1181400: '신안(흑산면제외)', L1181500: '진도', L1181600: '거문도.초도', L1181710: '영광(낙월면 제외)', L1181720: '영광낙월면', L1181810: '나주동남부', L1181820: '나주서북부', L1181910: '곡성북부', L1181920: '곡성남부', L1182010: '구례평지', L1182020: '구례산간',
+    L1182110: '고흥북부', L1182120: '고흥남부', L1182210: '해남북부', L1182220: '해남남부', L1182310: '완도(여서도 제외)', L1182320: '완도여서도', L1182410: '무안북부', L1182420: '무안남부', L1182500: '흑산도.홍도' };
+  assert.deepEqual(Object.fromEntries(Object.entries(ids).map(([a, b]) => [a, zones.get(b)])), now);
+  for (const [id, [ko]] of Object.entries(split)) assert.equal(zones.get(id), ko);
+  const [r, old] = c.parseWrn([row('L1180600', '여수시', '202612251650', '202612251650', '강풍', '경보', '변경'), row('L1051000', '여수시', '202611200000', '202611200000', '강풍', '경보', '발표')].join('\n'));
+  assert.deepEqual([r.id, r.ko, old.id], ['L1051000', '여수시', 'L1051000']);   // 바뀌기 전 날짜의 옛 번호도 그대로
+});
+test('둘로 나뉜 먼바다 — 두 쪽이 같은 특보일 때만 한 구역으로', () => {
+  const { wrnSummarize, parseWrn } = ctx(), T = '202612251700';
+  const got = (...rows) => plain(wrnSummarize(parseWrn(rows.map(([id, lvl]) => row(id, id, T, T, '풍랑', lvl, '발표')).join('\n')), T).active.map((r) => [r.id, r.lvl]));
+  assert.deepEqual(got(['S1252110', '경보'], ['S1251100', '주의'], ['S1252210', '경보']), [['S1252010', '경보'], ['S1251100', '주의']]);
+  assert.deepEqual(got(['S1252110', '경보'], ['S1252210', '주의']), [['S1252110', '경보'], ['S1252210', '주의']], '단계가 다르면 합치지 않음');
+  assert.deepEqual(got(['S1324120', '경보']), [['S1324120', '경보']], '한쪽뿐이면 지도에 없는 구역으로 남아 알림');
+});
+test('구역 점검 도구 — 모르는 번호만 찾아냄', () => {
+  const { missingZones } = require('../tools/check-wrn-zones.cjs'), l = (id, up, ko, ed = '210012310000') => `${id} 202611250900 ${ed} 00000013 ${up} ${ko} ${ko}`;
+  const r = missingZones([l('L1180000', 'L1000000', '전남광주통합시'), l('L1180200', 'L1180000', '담양'), l('S1252110', 'S1250000', '서해중부북쪽안쪽먼바다'), l('L1990100', 'L1000000', '새구역'), l('L1990200', 'L1000000', '끝난구역', '202612010000'), l('S2110100', 'S2000000', '평수구역')].join('\n'), '202612251700');
+  assert.deepEqual(r.missing, [{ id: 'L1990100', name: '새구역' }]);
+});

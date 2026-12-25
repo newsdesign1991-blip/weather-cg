@@ -154,12 +154,26 @@ function llmStatus() {
 }
 // 들어온 특보 — 종류·단계마다 지역(shown = 지도에 켜 둠)
 function llmWarnList() {
-  const by = new Map();
+  const by = new Map(), here = new Set([...MAP.styles.warn.zones, ...(MAP.sea || [])].map((z) => z.id));
   for (const r of wrnRows) {
-    const k = `${r.wrn} ${r.lvl}`; if (!by.has(k)) by.set(k, { shown: !(S.wrnOff || {})[wrnKeyOf(r)], names: new Set() });
-    by.get(k).names.add(r.ko || r.id);
+    const k = `${r.wrn} ${r.lvl}`; if (!by.has(k)) by.set(k, { shown: !(S.wrnOff || {})[wrnKeyOf(r)], names: new Set(), off: new Set() });
+    by.get(k).names.add(r.ko || r.id); if (!here.has(r.id)) by.get(k).off.add(r.ko || r.id);
   }
-  return [...by].map(([name, v]) => ({ name, shown: v.shown, count: v.names.size, regions: llmCut([...v.names], 15) }));
+  return [...by].map(([name, v]) => ({ name, shown: v.shown, count: v.names.size, regions: llmCut([...v.names], 15), ...(v.off.size ? { not_on_map: [...v.off] } : {}) }));
+}
+// 이미 발표됐지만 아직 발효 전인 특보(예: 오늘 밤 9시 발효) — '지금'으로 부르면 지도에 안 나오니 AI 에게 따로 알린다. 못 받으면 조용히 뺀다
+async function llmWrnSoon() {
+  try {
+    const r = await fetch(WNS_HELPER + '/api/kma?u=' + encodeURIComponent(apiUrl('wrnNow', { TM: '' }).replace('fe=e', 'fe=f')), { signal: AbortSignal.timeout(8000) });   // fe=f = 발표 기준(발효 전 것까지)
+    if (!r.ok) return [];
+    const now = currentTm(), by = new Map();
+    for (const x of parseWrn(await r.text())) {
+      if (!(x.tmef > now) || !/[가-힣]/.test(x.wrn) || wrnCommandKind(x.cmd) === 'release') continue;
+      const pre = isPre(x.lvl), t = wrnTmText(x.tmef).replace(/\./g, '-'), from = pre ? t.slice(0, 10) : t, k = `${x.wrn} ${x.lvl}|${from}`;   // 예비특보의 시각은 '밤·새벽' 같은 시간대 표시라 날짜만
+      if (!by.has(k)) by.set(k, { name: `${x.wrn} ${x.lvl}`, from, names: new Set() }); by.get(k).names.add(x.ko || x.id);
+    }
+    return [...by.values()].sort((a, b) => a.from.localeCompare(b.from)).map((v) => ({ name: v.name, from: v.from, count: v.names.size, regions: llmCut([...v.names], 8) }));
+  } catch (e) { return []; }
 }
 const llmPickKey = (it) => it.key || [it.ef, it.label].join('|');
 function llmHistory(fn, len, steps, verb) {
@@ -239,13 +253,16 @@ const LLM_CMDS = {
       const m = /^(\d{4})\D?(\d{2})\D?(\d{2})\D+(\d{1,2})\D?(\d{2})?$/.exec(String(a.at).trim());
       if (!m) throw new Error("at 은 'YYYY-MM-DD HH:MM' 꼴로 주세요.");
       at = m[1] + m[2] + m[3] + m[4].padStart(2, '0') + (m[5] || '00');
-      if (at < '200406300000' || at > currentTm()) throw new Error('at 은 2004년 6월 30일부터 지금까지만 됩니다.');
+      if (at < '200406300000' || !(tmToDate(at) - Date.now() < 3 * 864e5)) throw new Error('at 은 2004년 6월 30일부터 사흘 뒤까지만 됩니다.');
     }
     const moved = llmGoStyle(a.sea === true || (S.style === 'warnsea' && a.sea !== false) ? 'warnsea' : 'warn');
-    const ok = await fetchWrn(null, null, { at });
+    const later = at > currentTm(), soonP = at ? null : llmWrnSoon(), ok = await fetchWrn(null, null, { at });
     if (!ok) throw llmCardErr('#wrnResult', ok === null ? '다른 불러오기에 밀렸어요. 다시 부르세요.' : '특보를 불러오지 못했어요.');
     const c = llmCard('#wrnResult') || {};
-    return { ...(moved ? { map_changed: moved } : {}), result: c.title, basis: c.meta, notes: c.lines, warnings: llmWarnList() };
+    const soon = soonP ? await soonP : [];
+    return { ...(moved ? { map_changed: moved } : {}), result: c.title, basis: c.meta, notes: c.lines, warnings: llmWarnList(),
+      ...(later ? { note: '아직 오지 않은 시각이라, 지금까지 발표된 특보로 본 그때의 발효 예정 현황이에요. 새 발표가 나오면 달라질 수 있어요.' } : {}),
+      ...(soon.length ? { upcoming: soon, upcoming_note: '이미 발표됐지만 아직 발효 전이라 지도에 안 칠한 특보예요. 의뢰가 이 특보를 말하면 at 에 그 시각(from)을 주고 다시 부르세요.' } : {}) };
   },
 
   async load_bulletin() {
