@@ -56,8 +56,6 @@
   .tossCard.updCard .updBar i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent-grad, var(--primary)); transition: width .2s ease; }
   .tossCard.updCard .updProgTxt { margin: 9px 0 8px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .tossCard.updCard .tossFoot [data-later] { margin-right: auto; }
-  /* 이전 판으로 되돌리기 확인(10-12 — updRollbackAsk): 본문 첫 줄 */
-  .tossCard.updCard .updLead { margin: 0 0 10px; font-size: 13.5px; line-height: 1.55; }
   .tossCard.updCard .tossFoot:empty { display: none; }
   .tossStep { display: flex; gap: 10px; margin-bottom: 10px; }
   .tossStep .n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #FA2E1E; color: #fff; font-weight: 800; text-align: center; line-height: 22px; font-size: 12px; }
@@ -240,3 +238,19 @@
   .selGroup { fill: none; stroke: #3b82f6; stroke-width: 1.4; }
   .selGrip circle { fill: #3b82f6; stroke: #fff; stroke-width: 2; cursor: nwse-resize; }
   .selGrip:hover circle { fill: #60a5fa; }
+  /* 'Codex로 시작' 창(js/llm-link.js llmStartHTML) — 두 단계 + 시켜 볼 말 */
+  .tossCard.llmStartCard .llmSteps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .tossCard.llmStartCard .llmStep { display: flex; gap: 12px; margin: 0; padding: 14px 15px; border-radius: 14px; background: var(--surface-hi); box-shadow: inset 0 0 0 1px var(--outline-var); }
+  .tossCard.llmStartCard .llmStep.off { opacity: .5; }
+  .tossCard.llmStartCard .llmStepNo { flex: none; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 800; line-height: 1; color: #fff; background: var(--primary); }
+  .tossCard.llmStartCard .llmStep.done .llmStepNo { background: var(--ok); }
+  .tossCard.llmStartCard .llmStepNo svg { width: 15px; height: 15px; }
+  .tossCard.llmStartCard .llmStepTxt { flex: 1; min-width: 0; }
+  .tossCard.llmStartCard .llmStepTxt > b { font-size: 15px; font-weight: 800; letter-spacing: -.02em; line-height: 1.5; }
+  .tossCard.llmStartCard .llmStepTxt p { margin: 2px 0 0; font-size: 13px; line-height: 1.6; color: var(--pop-muted); }
+  .tossCard.llmStartCard .llmStepTxt p b { color: var(--on-surface); }
+  .tossCard.llmStartCard .llmStepBtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+  .tossCard.llmStartCard .llmStartNote { margin: 12px 2px 0; font-size: 13px; font-weight: 700; }
+  .tossCard.llmStartCard .llmEx { margin: 16px 2px 2px; font-size: 13px; }
+  .tossCard.llmStartCard .llmEx ul { margin: 5px 0 0; color: var(--pop-muted); }
+  .tossCard.llmStartCard .llmEx li { margin-bottom: 3px; }

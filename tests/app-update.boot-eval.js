@@ -1,8 +1,8 @@
 // boot-check --eval 용 본문(async 함수 본문, return 으로 결과). tests/app-update.test.cjs 가 WCG_BOOT_CHECK=1 일 때 돌린다.
 // 메인은 점검 모드 + WCG_UPDATE_DIR(임시 시험 폴더 — 가짜 설치 파일 9.9.9 + 옛 판 0.0.1 + latest.json(history)) + WCG_UPDATE_DRYRUN=1(실행 직전까지) + 첫 확인 0.8초.
-// 부팅 팝업(공지·둘러보기)을 닫으면 저절로 온 '새 업데이트가 있습니다' 팝업이 뜨고 렌치가 깜빡인다 → [나중에] → 설정(렌치) 메뉴 '앱 업데이트'
-// (지금 판·새 판·바뀐 점·내역·되돌리기 목록, 연 뒤에도 깜빡임 유지) → [업데이트하기] → (시작 화면이라 저장 묻기 없음) 진행 막대 → 결과 팝업 →
-// 메뉴 [이 판으로 설치](0.0.1) → 확인 팝업 → 진행 → 결과. 실제 창·앱은 끄지 않는다(시험 모드).
+// 부팅 팝업(공지·둘러보기)을 닫으면 저절로 온 '새 업데이트가 있습니다' 팝업이 뜨고 렌치가 깜빡인다 → [나중에] → 설정(렌치) 메뉴 '앱 버전'
+// (지금 판·새 판·바뀐 점, 연 뒤에도 깜빡임 유지) → [업데이트하기] → (시작 화면이라 저장 묻기 없음) 진행 막대 → 결과 팝업.
+// 실제 창·앱은 끄지 않는다(시험 모드).
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const $ = (s) => document.querySelector(s);
 const until = async (fn, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return true; await sleep(100); } return false; };
@@ -16,11 +16,10 @@ const snap = () => {
 const menuOpen = () => $('#menuDrop').classList.contains('on') && getComputedStyle($('#cfgUpdGroup')).display !== 'none';
 const menuSnap = () => {
   const box = $('#updBox');
-  return { pill: (box.querySelector('.updPill') || {}).textContent || '', cur: (box.querySelector('.updNowVer') || {}).textContent || '',
+  return { cur: (box.querySelector('.updNowVer') || {}).textContent || '',
     newVer: (box.querySelector('.updNewHead b') || {}).textContent || '', newNotes: [...box.querySelectorAll('.updNewBox li')].map((x) => x.textContent),
-    install: !!box.querySelector('[data-upd-act="install"]:not([disabled])'), hist: [...box.querySelectorAll('.updHistHead b')].map((x) => x.textContent),
-    rollback: [...box.querySelectorAll('[data-upd-act="rollback"]')].map((b) => b.dataset.ver), visible: menuOpen(),
-    histScroll: box.querySelector('.updHist') ? getComputedStyle(box.querySelector('.updHist')).overflowY : '' };
+    install: !!box.querySelector('[data-upd-act="install"]:not([disabled])'), extra: box.querySelectorAll('.updHist, .updRb, .updPill, #updCheck, [data-upd-act]:not([data-upd-act="install"])').length,
+    first: ([...document.querySelectorAll('.sec[data-sec="cfg"] .cfgGroup')].find((g) => !g.hidden) || {}).id, visible: menuOpen() };
 };
 // 받기 진행 막대 폭을 기록하며 결과 팝업까지 기다린다
 const runInstall = async (click) => {
@@ -88,17 +87,10 @@ await until(() => !document.getElementById('tossOv'), 3000);
 R.afterLater = !!document.querySelector('#tossOv:not(.popClosing)');
 // 설정(렌치) 메뉴 — 나중에 고른 판도 보이고 [업데이트하기]
 $('#helperBtn').click();
-await until(() => menuOpen() && /새 판/.test(menuSnap().pill), 15000);
+await until(() => menuOpen() && /새 판/.test(menuSnap().newVer), 15000);
 await sleep(300);
 R.menu = menuSnap();
 R.badgeAfterMenu = $('#helperBtn').classList.contains('updNew');
 R.install = await runInstall(() => document.querySelector('#updBox [data-upd-act="install"]').click());
 R.menuClosedOnInstall = !menuOpen();
-// 되돌리기 — 메뉴 [이 판으로 설치] → 확인 팝업 → [되돌리기]
-$('#helperBtn').click();
-await until(() => menuOpen() && !!document.querySelector('#updBox [data-upd-act="rollback"]'), 15000);
-document.querySelector('#updBox [data-upd-act="rollback"]').click();
-await until(() => /되돌릴까요/.test(titleNow() || ''), 5000);
-R.rbAsk = snap();
-R.rollback = await runInstall(() => document.querySelector('#tossOv [data-go]').click());
 return R;

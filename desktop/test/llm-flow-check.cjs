@@ -104,6 +104,10 @@ function mcp(exe) {
   ok('고치기 전 사본', fs.readFileSync(path.join(codex, 'config.toml.weathercg-bak'), 'utf8') === before);
   ok('메뉴에 연결됨', /연결돼 있어요/.test(await ev('document.querySelector("#llmBox").textContent')));
 
+  // ---- 'Codex로 시작'(장면 설정 창의 띠) — 시험이라 주소만 적힌다. 첫 지도를 그리면 안내 창과 장면 설정 창이 저절로 닫힌다 ----
+  await ev('(() => { const x = document.querySelector("#tossOv .tossX"); if (x) x.click(); if (!cgSetupIsOpen()) openCgSetup(); _llm.fresh = false; document.querySelector("#cgsCodex").click(); })()'); await sleep(700);
+  ok('Codex로 시작 — 새 대화 열기', /열기\(시험\) codex:\/\/new\?prompt=/.test(mainLog) && /새 대화를 열었어요/.test(await ev('document.querySelector("#tossOv .llmSteps").textContent')), mainLog.split('\n').filter((l) => /\[llm\]/.test(l)));
+
   // ---- MCP ----
   const c = mcp(exe);
   const init = await c.req('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '1' } });
@@ -116,6 +120,7 @@ function mcp(exe) {
   r = await c.call('paint_regions', { items: [{ regions: ['서울'], color: '빨강' }] }); ok('시작 화면에서 칠하기는 거절', r.err && /set_scene/.test(r.text), r.text);
   r = await c.call('set_scene', { map: 'sgg' }); ok('시작엔 둘 다 있어야', r.err && /cg 와 map/.test(r.text), r.text);
   r = await c.call('set_scene', { map: 'sgg', cg: 'normal' }); ok('장면 시작', !r.err && r.j.map === 'sgg' && r.j.cg === '노말 CG', r.text.slice(0, 300));
+  await sleep(500); ok('안내 창·장면 설정 창이 저절로 닫힘', await ev('!document.querySelector("#tossOv") && !cgSetupIsOpen()'));
 
   const u0 = await ev('undoStack.length');
   r = await c.call('paint_regions', { items: [{ regions: ['강원', '경상남도', '경기 광주시'], color: '#FA2E1E' }, { regions: ['고성', '없는곳', '광주'], color: '하늘색' }] });

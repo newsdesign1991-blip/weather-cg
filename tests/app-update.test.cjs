@@ -73,7 +73,7 @@ function makeCtx(o = {}) {
     document: { getElementById: (id) => (id === 'tossOv' && ((log.open && !log.open.closed) || ctx.otherPop) ? {} : null) },
     $: (s) => ({ '#cfgUpdGroup': group, '#updBox': box, '#helperBtn': wrench, '#menuDrop': drop })[s] || null,
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
-    HELPER_BTN_TIP: '설정 — 앱 업데이트',
+    HELPER_BTN_TIP: '설정 — AI 연결·앱 버전',
     status: (m, hold, tone) => log.status.push([m, tone || '']),
     popFocusIn: () => {},
     closeBusyWhat: () => ctx.busy || '',
@@ -117,7 +117,7 @@ test('배선 — 웹판(다리 없음)은 메뉴 묶음 숨김·알림 안 받�
   const d = makeCtx();
   d.ctx.updWire();
   assert.equal(d.group.hidden, false); assert.equal(typeof d.box.onclick, 'function');
-  assert.match(d.box.innerHTML, /아직 확인 안 함/);
+  assert.match(d.box.innerHTML, /지금 판/);
   d.notify({ state: 'latest' });
   assert.equal(d.log.modals.length, 0, '새 판이 아니면 아무것도 안 띄움');
   assert.equal(d.wrench.classList.contains('updNew'), false);
@@ -302,7 +302,7 @@ test('시험(WCG_UPDATE_DRYRUN) 결과 — 설치 직전까지 확인했다는 �
   assert.deepEqual(log.open.labels(), ['확인']);
 });
 
-test('곧바로 확인(updCheckNow — 실패 팝업의 [다시 확인]) — 확인 중엔 메뉴 [다시 확인] 막음, 결과 알림(최신·없음·못 닿음·깨짐), 새 판이면 메뉴 닫고 팝업(나중에 고른 판도)', async () => {
+test('곧바로 확인(updCheckNow — 실패 팝업의 [다시 확인]) — 메뉴엔 판 번호만, 결과 알림(최신·없음·못 닿음·깨짐), 새 판이면 메뉴 닫고 팝업(나중에 고른 판도)', async () => {
   const cases = [
     [{ state: 'latest', current: '1.0.0', version: '1.0.0' }, /최신 판이에요 — 앱 1\.0\.0/, 'ok'],
     [{ state: 'none', current: '1.0.0' }, /올라온 업데이트가 없어요/, 'ok'],
@@ -311,10 +311,10 @@ test('곧바로 확인(updCheckNow — 실패 팝업의 [다시 확인]) — 확
     [null, /확인하지 못했어요/, 'warn'],
   ];
   for (const [res, re, tone] of cases) {
-    const { ctx, log, box } = makeCtx({ check: () => { assert.match(box.innerHTML, /id="updCheck" data-upd-act="check" disabled>확인 중…<\/button>/); return res; } });
+    const { ctx, log, box } = makeCtx({ check: () => res });
     ctx.updWire();
     await ctx.updCheckNow();
-    assert.match(box.innerHTML, /data-upd-act="check">다시 확인<\/button>/);
+    assert.match(box.innerHTML, /^<div class="updNow"><div class="updNowRow"><span class="updNowLbl">지금 판<\/span><b class="updNowVer">[^<]+<\/b>(<span class="updDev">개발판<\/span>)?<\/div><\/div>$/, '못 닿거나 최신이어도 판 번호 한 줄뿐');
     assert.match(log.status.at(-1)[0], re); assert.equal(log.status.at(-1)[1], tone);
     assert.equal(log.modals.length, 0);
   }
@@ -325,18 +325,17 @@ test('곧바로 확인(updCheckNow — 실패 팝업의 [다시 확인]) — 확
   assert.equal(log.open.title, '새 업데이트가 있습니다');
 });
 
-test('마크업·모양 — 설정 메뉴 맨 위 숨긴 \'앱 업데이트\' 묶음(#updBox), 맨 아래 줄은 상태 줄만, 렌치 깜빡임(움직임 줄이기면 점만), 이모지 없음, 부팅 배선, 팝업 모양', () => {
+test('마크업·모양 — 설정 메뉴 숨긴 \'앱 버전\' 묶음(#updBox — AI 연결 아래), 맨 아래 줄은 상태 줄만, 렌치 깜빡임(움직임 줄이기면 점만), 이모지 없음, 부팅 배선, 팝업 모양', () => {
   const cfgStart = html.indexOf('<div class="sec pinned" data-sec="cfg">');
   const g = html.indexOf('<div class="cfgGroup" id="cfgUpdGroup" hidden>');
-  assert.ok(cfgStart > 0 && g > cfgStart && g < html.indexOf('id="cfgPresetGroup"'), '설정(렌치) 메뉴 맨 위, 처음엔 숨김(웹판)');
+  assert.ok(cfgStart > 0 && g > cfgStart && g < html.indexOf('id="cfgPresetGroup"') && html.indexOf('id="cfgLlmGroup"') < g, 'AI 연결 바로 아래, 처음엔 숨김(웹판)');
   assert.ok(html.indexOf('<div class="updBox" id="updBox"></div>') > g);
   const line = /<div class="helperLine">([\s\S]*?)<\/div>/.exec(html);
-  assert.ok(line && /id="helperRow"/.test(line[1]) && !/updCheck/.test(line[1]), '맨 아래 줄 = 상태 줄만([다시 확인]은 묶음 안)');
-  assert.equal(html.split('id="updCheck"').length - 1, 1, '[다시 확인] id 는 묶음 그림(updMenuHTML)에만');
+  assert.ok(line && /id="helperRow"/.test(line[1]) && !/updCheck/.test(line[1]), '맨 아래 줄 = 상태 줄만');
+  assert.doesNotMatch(html, /id="updCheck"|\.updHist|\.updRb|updRollbackAsk|업데이트 내역 <span>|이전 판으로 되돌리기 <span>/, '내역·되돌리기·[다시 확인]은 뺐다(12-25)');
   assert.match(html, /\.cfgGroup\[hidden\] \{ display: none; \}/);
   assert.match(html, /\.helperLine > \.helperRow \{ margin-top: 0; flex: 1 1 auto; width: auto; min-width: 0; \}/);
   assert.match(html, /\.tossCard\.updCard \.updBar i \{/);
-  assert.match(html, /\.updHist \{ max-height: 196px; overflow-y: auto;/, '내역은 길면 묶음 안에서 스크롤');
   assert.match(html, /#titlebar #helperBtn\.updNew \{ color: var\(--danger\); animation: updBreath 2\.6s ease-in-out infinite; \}/);
   assert.match(html, /#titlebar #helperBtn\.updNew::after\s*\{[^}]*background: var\(--danger\)/);
   assert.match(html, /@media \(prefers-reduced-motion: reduce\) \{ #titlebar #helperBtn\.updNew \{ animation: none; \} \}/, '움직임 줄이기면 빨간색 고정');
@@ -355,7 +354,7 @@ test('마크업·모양 — 설정 메뉴 맨 위 숨긴 \'앱 업데이트\' �
   assert.match(tm, /return \{ ov, close, card,/);
 });
 
-// ── 설정(렌치) 메뉴 '앱 업데이트'·렌치 깜빡임·이전 판으로 되돌리기(10-12) ──
+// ── 설정(렌치) 메뉴 '앱 버전'·렌치 깜빡임(10-12, 12-25 판 번호만)·되돌리는 길(화면 없이) ──
 const HIST = [
   { version: '1.0.2', date: '2026-10-20T09:00:00.000Z', size: 180000000, notes: ['새 판 바뀐 점'], rollback: false },
   { version: '1.0.1', date: '2026-10-15T09:00:00.000Z', size: 179000000, notes: ['지금 판 바뀐 점', '<i>꺾쇠</i>'], rollback: false },
@@ -364,40 +363,19 @@ const HIST = [
 ];
 const AVAIL = { state: 'available', current: '1.0.1', packaged: true, canInstall: true, version: '1.0.2', size: 180000000, date: '2026-10-20T09:00:00.000Z', notes: ['새 판 바뀐 점'], file: 'WeatherCG-Setup-1.0.2.exe', history: HIST };
 
-test('메뉴 그림(updMenuHTML) — 지금 판·상태 알약(최신·새 판·폴더에 못 닿음·개발판·점검 모드), 새 판이면 바뀐 점·[업데이트하기], 내역(지금 판·새 판 표시, 글자로), 되돌리기는 파일이 남은 낮은 판만', () => {
+test('메뉴 그림(updMenuHTML) — 지금 판 번호 한 줄뿐(최신·없음·못 닿음·깨짐·아직), 새 판이면 바뀐 점·[업데이트하기]만 더, 내역·되돌리기 없음', () => {
   const { ctx } = makeCtx();
   const H = (r, o) => ctx.updMenuHTML(r, o || {});
-  const a = H(AVAIL, { at: new Date(2026, 9, 20, 15, 7).getTime() });
-  assert.match(a, /<span class="updNowLbl">지금 판<\/span><b class="updNowVer">1\.0\.1<\/b><span class="updPill" data-tone="new">새 판 1\.0\.2 있어요<\/span>/);
-  assert.match(a, /<div class="updNewHead"><b>1\.0\.2<\/b><span>2026\.10\.20 · 171\.7MB<\/span><\/div><ul class="updList"><li>새 판 바뀐 점<\/li><\/ul>/);
+  const line = (v, dev) => `<div class="updNow"><div class="updNowRow"><span class="updNowLbl">지금 판</span><b class="updNowVer">${v}</b>${dev ? '<span class="updDev">개발판</span>' : ''}</div></div>`;
+  for (const st of ['latest', 'none', 'unreachable', 'bad', 'error']) assert.equal(H({ state: st, current: '1.0.1', version: '1.0.1', packaged: true, canInstall: true, history: HIST }), line('1.0.1'), st);
+  assert.equal(H({ state: 'unreachable', why: 'test-mode', current: '1.0.0', packaged: false, canInstall: false }), line('1.0.0', true));
+  assert.equal(H(null, { appVersion: '1.0.0' }), line('1.0.0')); assert.equal(H(null), line('—'));
+  const a = H({ ...AVAIL, notes: ['새 판 바뀐 점', '<i>꺾쇠</i>'] });
+  assert.match(a, /<b class="updNowVer">1\.0\.1<\/b><\/div><div class="updNewBox"><div class="updNewHead"><b>새 판 1\.0\.2<\/b><span>2026\.10\.20 · 171\.7MB<\/span><\/div><ul class="updList"><li>새 판 바뀐 점<\/li><li>&lt;i&gt;꺾쇠&lt;\/i&gt;<\/li><\/ul>/, '바뀐 점은 글자로(주입 안전)');
   assert.match(a, /<button type="button" class="pri" data-upd-act="install">업데이트하기<\/button>/);
-  assert.match(a, /<span class="updWhen">15:07 확인<\/span>/);
-  assert.match(a, /<div class="subhead">업데이트 내역 <span>최근 판부터<\/span><\/div>/);
-  assert.ok(a.indexOf('<b>1.0.2</b><span class="updTag" data-tone="new">새 판</span>') > 0, '새 판 표시');
-  assert.ok(a.indexOf('<b>1.0.1</b><span class="updTag" data-tone="cur">지금 판</span>') > 0, '지금 판 표시');
-  assert.match(a, /<li>&lt;i&gt;꺾쇠&lt;\/i&gt;<\/li>/, '바뀐 점은 글자로(주입 안전)');
-  assert.ok(a.indexOf('<b>1.0.2</b>') < a.indexOf('<b>1.0.1</b>') && a.indexOf('<b>1.0.1</b>') < a.indexOf('<b>0.9.0</b>'), '최근 판부터');
-  assert.match(a, /<div class="subhead">이전 판으로 되돌리기 <span>새 판에 문제가 있을 때<\/span><\/div>/);
-  assert.match(a, /<div class="updRbRow"><div class="updRbTxt"><b>1\.0\.0<\/b><span>2026\.10\.12 · 169\.8MB<\/span><\/div><button type="button" data-upd-act="rollback" data-ver="1\.0\.0">이 판으로 설치<\/button><\/div>/);
-  assert.doesNotMatch(a, /data-ver="0\.9\.0"/, '파일이 정리된 판은 되돌리기 목록에 없음');
-  const latest = H({ state: 'latest', current: '1.0.1', version: '1.0.1', packaged: true, canInstall: true, history: HIST.slice(1).map((h) => ({ ...h, rollback: false })) });
-  assert.match(latest, /data-tone="ok">최신이에요</);
-  assert.doesNotMatch(latest, /data-upd-act="install"/);
-  assert.match(latest, /되돌릴 수 있는 옛 판이 없어요/);
-  const off = H({ state: 'unreachable', current: '1.0.1', packaged: true, canInstall: true });
-  assert.match(off, /data-tone="warn">업데이트 폴더에 못 닿아요</);
-  assert.match(off, /사내망\(R: 드라이브\)에 연결돼 있는지 확인해 주세요/);
-  assert.doesNotMatch(off, /업데이트 내역|이전 판으로 되돌리기/, '내역을 못 받았으면 내역·되돌리기 칸 없음');
   const dev = H({ ...AVAIL, packaged: false, canInstall: false });
-  assert.match(dev, /<span class="updDev">개발판<\/span>/);
-  assert.match(dev, /data-upd-act="install" disabled>업데이트하기/);
-  assert.match(dev, /data-upd-act="rollback" data-ver="1\.0\.0" disabled>/);
-  assert.match(dev, /개발판은 업데이트·되돌리기를 하지 않아요/);
-  assert.match(H({ state: 'unreachable', why: 'test-mode', current: '1.0.0', packaged: false, canInstall: false }), /점검 모드 — 확인 안 함/);
-  assert.match(H(null, { checking: true, appVersion: '1.0.0' }), /<b class="updNowVer">1\.0\.0<\/b><span class="updPill" data-tone="muted">확인 중…<\/span>/);
-  assert.match(H(null, { checking: true }), /data-upd-act="check" disabled>확인 중…/);
-  assert.match(H({ state: 'bad', current: '1.0.0' }), /업데이트 정보를 못 읽어요/);
-  assert.ok(!/\p{Extended_Pictographic}/u.test(a + dev), '이모지 없음');
+  assert.match(dev, /data-upd-act="install" disabled>업데이트하기/); assert.match(dev, /개발판은 업데이트를 하지 않아요/);
+  for (const h of [a, dev]) { assert.doesNotMatch(h, /updHist|updRb|rollback|내역|되돌리기|다시 확인|updPill/); assert.ok(!/\p{Extended_Pictographic}/u.test(h), '이모지 없음'); }
 });
 
 test('렌치 깜빡임 — 새 판이면 나중에·메뉴 열기·재확인 뒤에도 유지; 오래된 확인은 갱신', async () => {
@@ -406,7 +384,7 @@ test('렌치 깜빡임 — 새 판이면 나중에·메뉴 열기·재확인 뒤
   assert.equal(wrench.classList.contains('updNew'), false);
   notify(AVAIL);
   assert.equal(wrench.classList.contains('updNew'), true, '새 판 = 깜빡임');
-  assert.equal(wrench.title, '설정 — 새 판 1.0.2가 있어요(앱 업데이트)');
+  assert.equal(wrench.title, '설정 — 새 판 1.0.2가 있어요');
   assert.equal(wrench.dataset.updTip, wrench.title, 'applyHelperState 가 툴팁을 다시 쓸 때 쓰는 값');
   log.open.click('later');
   assert.equal(wrench.classList.contains('updNew'), true, '나중에도 계속 깜빡임');
@@ -430,7 +408,7 @@ test('렌치 깜빡임 — 새 판이면 나중에·메뉴 열기·재확인 뒤
   const b = makeCtx({ check: { state: 'latest', current: '1.0.2', version: '1.0.2', packaged: true, canInstall: true, history: [] } });
   b.ctx.updWire(); b.openMenu(); await b.flush(); await b.flush();
   assert.equal(b.log.checks, 1);
-  assert.match(b.box.innerHTML, /최신이에요/);
+  assert.match(b.box.innerHTML, /<b class="updNowVer">1\.0\.2<\/b>/); assert.doesNotMatch(b.box.innerHTML, /updNewBox/);
   assert.equal(b.wrench.classList.contains('updNew'), false, '최신 판은 깜빡이지 않음');
 });
 
@@ -445,22 +423,20 @@ test('렌치 깜빡임 — 옛 본 판 기록이 남아도 켜지고 최신/업�
     await c.ctx.updFetch(); await c.flush();
     assert.equal(c.wrench.classList.contains('updNew'), false, state);
     assert.equal(c.wrench.dataset.updTip, undefined);
-    assert.equal(c.wrench.title, '설정 — 앱 업데이트');
+    assert.equal(c.wrench.title, '설정 — AI 연결·앱 버전');
     result = AVAIL;
     await c.ctx.updFetch(); await c.flush();
     assert.equal(c.wrench.classList.contains('updNew'), true);
   }
 });
 
-test('메뉴 [업데이트하기] — 메뉴 닫고 저장 묻기 → 같은 받기 길(나중에 고른 판도), [다시 확인] = 확인만', async () => {
+test('메뉴 [업데이트하기] — 메뉴 닫고 저장 묻기 → 같은 받기 길(나중에 고른 판도)', async () => {
   const { ctx, log, notify, openMenu, clickBox, flush } = makeCtx({ check: AVAIL });
   ctx.updWire();
   notify(AVAIL);
   log.open.click('later');   // 팝업은 나중에 — 메뉴에선 언제든
   assert.deepEqual(log.later, ['1.0.2']);
   openMenu();
-  clickBox('check'); await flush(); await flush();
-  assert.equal(log.checks, 1);
   clickBox('install'); await flush();
   assert.equal(log.menuClosed, 1, '메뉴 닫음');
   assert.deepEqual(log.asks, [-1], '저장 묻기 그대로');
@@ -469,21 +445,11 @@ test('메뉴 [업데이트하기] — 메뉴 닫고 저장 묻기 → 같은 받
   assert.equal(log.open.title, '업데이트 받는 중');
 });
 
-test('이전 판으로 되돌리기 — 확인 팝업(판·그대로인 것·다시 올리는 법) → 저장 묻기 → { rollback: true } 받기 → \'되돌리기를 시작했어요\', 되돌리기 전 판은 저절로 다시 권하지 않음(더 새 판은 권함)', async () => {
-  const { ctx, log, store, wrench, openMenu, clickBox, notify, flush, tick } = makeCtx({ check: { ...AVAIL, state: 'latest', current: '1.0.2', version: '1.0.2' } });
+const RB = [{ version: '1.0.0', current: '1.0.2' }, { rollback: true }];
+test('이전 판으로 되돌리는 길(화면은 12-25에 뺌 — updInstall rollback) — 저장 묻기 → { rollback: true } 받기 → \'되돌리기를 시작했어요\', 되돌리기 전 판은 저절로 안 권함', async () => {
+  const { ctx, log, store, flush } = makeCtx({ check: { ...AVAIL, state: 'latest', current: '1.0.2', version: '1.0.2' } });
   ctx.updWire();
-  openMenu(); await flush(); await flush();
-  clickBox('rollback', '1.0.0');
-  assert.equal(log.menuClosed, 1);
-  const c = log.open;
-  assert.equal(c.title, '1.0.0으로 되돌릴까요?');
-  assert.equal(c.sub, '날씨 CG 1.0.2 → 1.0.0');
-  assert.match(c.bodyHTML, /지금 <b>1\.0\.2<\/b>/); assert.match(c.bodyHTML, /되돌릴 판 <b>1\.0\.0<\/b>/);
-  assert.match(c.bodyHTML, /1\.0\.0으로 되돌려요 — 작업·배치·설정은 그대로예요/);
-  assert.match(c.bodyHTML, /1\.0\.0이 깔리면 저절로 다시 켜져요/);
-  assert.match(c.bodyHTML, /1\.0\.2 알림을 다시 띄우지 않아요/);
-  assert.deepEqual(c.labels(), ['취소', '되돌리기']);
-  c.click('go'); await flush();
+  ctx.updInstall(...RB); await flush();
   assert.deepEqual(log.asks, [-1]);
   assert.deepEqual(log.installs, ['1.0.0']);
   assert.equal(JSON.stringify(log.installOpts[0]), '{"rollback":true}');
@@ -508,21 +474,15 @@ test('이전 판으로 되돌리기 — 확인 팝업(판·그대로인 것·다
   assert.equal(after.wrench.classList.contains('updNew'), true);
 });
 
-test('되돌리기 — [취소]·저장 묻기 취소·받기 실패(빨간 머리 \'되돌리지 못했어요\')·시험(DRYRUN)은 되돌리기 전 판을 기억하지 않음', async () => {
+test('되돌리는 길 — 저장 묻기 취소·받기 실패(빨간 머리 \'되돌리지 못했어요\')·시험(DRYRUN)은 되돌리기 전 판을 기억하지 않음', async () => {
   const base = { check: { ...AVAIL, state: 'latest', current: '1.0.2', version: '1.0.2' } };
-  const a = makeCtx(base);
-  a.ctx.updWire(); a.openMenu(); await a.flush(); await a.flush();
-  a.clickBox('rollback', '1.0.0'); a.log.open.click('cancel');
-  assert.equal(a.log.installs.length, 0);
   const b = makeCtx(base);
-  b.ctx.updWire(); b.ctx.ask = ['wait', 'stay']; b.openMenu(); await b.flush(); await b.flush();
-  b.clickBox('rollback', '1.0.0'); b.log.open.click('go'); await b.flush();
+  b.ctx.updWire(); b.ctx.ask = ['wait', 'stay']; b.ctx.updInstall(...RB); await b.flush();
   b.log.answerAsk(); await b.flush();
   assert.equal(b.log.installs.length, 0);
   assert.match(b.log.status.at(-1)[0], /되돌리기를 그만뒀어요/);
   const c = makeCtx(base);
-  c.ctx.updWire(); c.openMenu(); await c.flush(); await c.flush();
-  c.clickBox('rollback', '1.0.0'); c.log.open.click('go'); await c.flush();
+  c.ctx.updWire(); c.ctx.updInstall(...RB); await c.flush();
   c.log.finishInstall({ ok: false, err: 'missing' }); await c.flush(); await c.flush();
   assert.equal(c.log.open.title, '되돌리지 못했어요');
   assert.equal(c.log.open.headEl.dataset.tone, 'red');
@@ -530,12 +490,11 @@ test('되돌리기 — [취소]·저장 묻기 취소·받기 실패(빨간 머�
   assert.match(c.log.open.bodyHTML, /앱은 지금 판\(1\.0\.2\) 그대로예요/);
   assert.equal(c.store.has('wcg_upd_skip'), false);
   const d = makeCtx(base);
-  d.ctx.updWire(); d.openMenu(); await d.flush(); await d.flush();
-  d.clickBox('rollback', '1.0.0'); d.log.open.click('go'); await d.flush();
+  d.ctx.updWire(); d.ctx.updInstall(...RB); await d.flush();
   d.log.finishInstall({ ok: true, dry: true, version: '1.0.0', rollback: true }); await d.flush(); await d.flush();
   assert.equal(d.log.open.title, '설치 직전까지 확인했어요');
   assert.equal(d.store.has('wcg_upd_skip'), false, '시험은 기억 안 함');
-  assert.equal(d.ctx.updRo('1.0.1') + '|' + d.ctx.updRo('1.0.3') + '|' + d.ctx.updI('1.0.2') + '|' + d.ctx.updI('1.0.10'), '1.0.1로|1.0.3으로|1.0.2가|1.0.10이');
+  assert.equal(d.ctx.updI('1.0.2') + '|' + d.ctx.updI('1.0.10'), '1.0.2가|1.0.10이');
 });
 
 // ── 실제 앱(부팅 점검기 + 시험 업데이트 폴더) — WCG_BOOT_CHECK=1 일 때만 ──
@@ -561,7 +520,7 @@ function bootShare(o = {}) {
   return dir;
 }
 const bootTemp = (n) => path.join(os.tmpdir(), 'wcg-update', 'WeatherCG-Setup-' + n + '.exe');
-test('부팅 점검: 실제 앱 — 저절로 알림 팝업·빨간 렌치 깜빡임 유지·나중에·설정 메뉴·[업데이트하기](시험) 진행 100%·되돌리기(시험), 확인값 다르면 빨간 실패', { skip: process.env.WCG_BOOT_CHECK !== '1' && 'WCG_BOOT_CHECK=1 일 때만(일렉트론 필요)' }, () => {
+test('부팅 점검: 실제 앱 — 저절로 알림 팝업·빨간 렌치 깜빡임 유지·나중에·설정 메뉴·[업데이트하기](시험) 진행 100%, 확인값 다르면 빨간 실패', { skip: process.env.WCG_BOOT_CHECK !== '1' && 'WCG_BOOT_CHECK=1 일 때만(일렉트론 필요)' }, () => {
   const good = bootShare();
   try {
     const out = bootRun(good);
@@ -569,7 +528,7 @@ test('부팅 점검: 실제 앱 — 저절로 알림 팝업·빨간 렌치 깜�
     const R = out.evalResult;
     assert.ok(R && !R.error, JSON.stringify(R));
     assert.deepEqual(R.api, { updateCheck: 'function', onUpdate: 'function', updateInstall: 'function' });
-    assert.equal(R.groupVisible, true, '데스크톱이면 앱 업데이트 묶음 보임');
+    assert.equal(R.groupVisible, true, '데스크톱이면 앱 버전 묶음 보임');
     assert.deepEqual(R.hiddenGroups, [true, true], '배치·설정 옮기기 묶음은 숨김');
     assert.equal(R.auto.title, '새 업데이트가 있습니다', '켠 뒤 저절로');
     assert.match(R.auto.body, /새 판 9\.9\.9/); assert.match(R.auto.body, /시험 판 — 바뀐 점 한 줄/); assert.match(R.auto.body, /크기 3MB/);
@@ -577,13 +536,11 @@ test('부팅 점검: 실제 앱 — 저절로 알림 팝업·빨간 렌치 깜�
     assert.equal(R.badge.on, true, '새 판 = 렌치 깜빡임'); assert.equal(R.badge.anim, 'updBreath'); assert.match(R.badge.title, /새 판 9\.9\.9/);
     assert.equal(R.afterLater, false, '나중에 = 닫힘');
     assert.equal(R.menu.visible, true);
-    assert.equal(R.menu.pill, '새 판 9.9.9 있어요', '나중에 고른 판도 메뉴에선 보임');
     assert.equal(R.menu.cur, JSON.parse(fs.readFileSync(path.join(root, 'desktop', 'package.json'), 'utf8')).version);
-    assert.equal(R.menu.newVer, '9.9.9'); assert.deepEqual(R.menu.newNotes, ['시험 판 — 바뀐 점 한 줄']);
+    assert.equal(R.menu.newVer, '새 판 9.9.9', '나중에 고른 판도 메뉴에선 보임'); assert.deepEqual(R.menu.newNotes, ['시험 판 — 바뀐 점 한 줄']);
     assert.equal(R.menu.install, true, '[업데이트하기] 켜짐(시험 DRYRUN)');
-    assert.deepEqual(R.menu.hist, ['9.9.9', '0.0.1']);
-    assert.deepEqual(R.menu.rollback, ['0.0.1']);
-    assert.equal(R.menu.histScroll, 'auto');
+    assert.equal(R.menu.extra, 0, '내역·되돌리기·[다시 확인] 없음');
+    assert.equal(R.menu.first, 'cfgLlmGroup', 'AI 연결이 맨 위');
     assert.equal(R.badgeAfterMenu, true, '메뉴를 열어도 깜빡임 유지');
     assert.equal(R.badge.dot, R.badge.danger, '업데이트 점은 테마의 빨간색');
     assert.equal(R.badge.infinite, 'infinite');
@@ -594,11 +551,6 @@ test('부팅 점검: 실제 앱 — 저절로 알림 팝업·빨간 렌치 깜�
     assert.equal(R.install.bar, '100%');
     assert.ok(R.install.sawProgress, '진행 막대가 움직였다');
     assert.equal(R.menuClosedOnInstall, true);
-    assert.equal(R.rbAsk.title, '0.0.1로 되돌릴까요?');
-    assert.deepEqual(R.rbAsk.buttons, ['취소', '되돌리기']);
-    assert.equal(R.rollback.title, '설치 직전까지 확인했어요', '되돌리기도 같은 길(시험)');
-    assert.equal(R.rollback.bar, '100%');
-    assert.ok(fs.existsSync(bootTemp('0.0.1')), '임시 폴더에 확인한 옛 판 사본');
   } finally { fs.rmSync(good, { recursive: true, force: true }); for (const n of ['9.9.9', '0.0.1']) fs.rmSync(bootTemp(n), { force: true }); }
   const bad = bootShare({ badSha: true });
   try {

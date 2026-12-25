@@ -542,6 +542,9 @@ function startLlm() {
     buildExe: app.isPackaged ? null : () => require('../tools/build-llm-bridge.cjs').buildLlmBridge({ out: LLM_SRC }),   // 개발판 — 아직 안 구웠으면 그때 굽는다
     codexHome: TEST_MODE || INSTALL_TEST ? (process.env.WCG_TEST_CODEX_HOME || '') : (process.env.CODEX_HOME || path.join(app.getPath('home'), '.codex')),
     imagesDir: TEST_MODE ? path.join(app.getPath('userData'), 'llm-images') : path.join(app.getPath('pictures'), '날씨 CG'),
+    // 'Codex로 시작' — 시험 모드에서는 진짜 Codex 를 열지 않고 주소만 적는다
+    canOpen: () => (TEST_MODE || INSTALL_TEST ? process.env.WCG_TEST_CODEX_APP !== '0' : !!app.getApplicationNameForProtocol('codex://')),
+    openUrl: (u) => (TEST_MODE || INSTALL_TEST ? console.log('[llm] 열기(시험) ' + u) : shell.openExternal(u)),
     log: (m) => console.log('[llm] ' + m),
     send: (id, name, args) => { if (!win || win.isDestroyed() || win.webContents.isLoading()) return false; win.webContents.send('wcg:llm-call', { id, name, args }); return true; },
     changed: (s) => { if (win && !win.isDestroyed()) win.webContents.send('wcg:llm-state', s); },
@@ -552,6 +555,7 @@ const llmOk = (e) => !!llm && privateKeyCallerOk(e, win);
 ipcMain.handle('wcg:llm-state', (e) => (llmOk(e) ? llm.state() : null));
 ipcMain.handle('wcg:llm-set', (e, on) => (llmOk(e) ? llm.setOn(on === true) : null));
 ipcMain.handle('wcg:llm-codex', (e, on) => (llmOk(e) ? (on === true ? llm.register() : llm.unregister()) : { ok: false, err: 'denied' }));
+ipcMain.handle('wcg:llm-open', (e) => (llmOk(e) ? llm.openCodex() : { ok: false, err: 'denied' }));
 ipcMain.handle('wcg:llm-save-image', (e, name, data) => (llmOk(e) ? llm.saveImage(String(name || ''), data) : { ok: false, err: 'denied' }));
 ipcMain.on('wcg:llm-reply', (e, id, r) => { if (llmOk(e)) llm.reply(id, r); });
 

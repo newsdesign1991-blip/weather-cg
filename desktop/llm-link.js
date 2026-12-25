@@ -7,7 +7,7 @@ const fs = require('fs');
 const net = require('net');
 const path = require('path');
 const crypto = require('crypto');
-const { TOOLS, toolOf, initResult } = require('./llm-tools');
+const { TOOLS, toolOf, initResult, START_TEXT } = require('./llm-tools');
 
 const EXE = 'WeatherCG-LLM.exe';            // tools/build-llm-bridge.cjs LLM_EXE 와 같게
 const SERVER = 'weathercg';                 // Codex 설정 묶음 이름
@@ -84,7 +84,7 @@ function safeName(s) {
 }
 
 // o = { dir(<userData>\llm), exeSrc(구운 다리), buildExe?()(개발판 — 없으면 굽기), codexHome(~/.codex 또는 ''), imagesDir, version, send(번호, 이름, 인자)(웹앱에 넘기기 — 못 넘기면 false),
-//       changed?(상태)(설정 화면 새로), log? }
+//       changed?(상태)(설정 화면 새로), canOpen?()(Codex 앱이 깔려 codex: 주소를 받나), openUrl?(주소)(주소 열기), log? }
 function createLlmLink(o) {
   const log = o.log || (() => {});
   const file = (n) => path.join(o.dir, n);
@@ -94,12 +94,14 @@ function createLlmLink(o) {
   const configFile = () => (o.codexHome ? path.join(o.codexHome, 'config.toml') : '');
   const readConfig = () => { try { return fs.readFileSync(configFile(), 'utf8'); } catch (e) { return null; } };
 
+  const canOpen = () => { try { return !!(o.openUrl && o.canOpen && o.canOpen()); } catch (e) { return false; } };
   function state() {
     const cmd = o.codexHome ? tomlCommand(readConfig() || '') : '';
     return {
       on, open: !!server, busy, last, codex: !!o.codexHome && isDir(o.codexHome),
       registered: !!cmd && path.resolve(cmd).toLowerCase() === path.resolve(exe).toLowerCase() && isFile(exe),
       other: !!cmd && path.resolve(cmd).toLowerCase() !== path.resolve(exe).toLowerCase(),   // 다른 자리(개발판 ↔ 설치판)의 다리가 적혀 있음
+      app: canOpen(),
     };
   }
   const changed = () => { try { if (o.changed && !closed) o.changed(state()); } catch (e) { /* 창 없음 */ } };
@@ -243,6 +245,13 @@ function createLlmLink(o) {
     catch (e) { log('등록 풀기 실패: ' + e.message); return { ok: false, err: 'write', detail: e.message }; }
   }
 
+  // ---- 'Codex로 시작' — Codex 앱에서 첫 글(START_TEXT)이 채워진 새 대화를 연다. 보내는 것은 사람이 한다. 웹페이지는 주소·글을 정하지 못한다 ----
+  async function openCodex() {
+    if (!canOpen()) return { ok: false, err: 'no-app' };
+    try { await o.openUrl('codex://new?prompt=' + encodeURIComponent(START_TEXT)); return { ok: true }; }
+    catch (e) { log('Codex 열기 실패: ' + (e && e.message)); return { ok: false, err: 'open' }; }
+  }
+
   // ---- 이미지 저장 — 늘 새 이름('이름 (2).png'), 있는 파일은 안 건드린다('wx') ----
   function saveImage(name, data) {
     const b = Buffer.from(data || []);
@@ -258,7 +267,7 @@ function createLlmLink(o) {
     } catch (e) { return { ok: false, err: 'write', detail: e.message }; }
   }
   function close() { closed = true; if (server || token) shut(); else { try { fs.unlinkSync(linkFile); } catch (e) { /* 없음 */ } } }
-  return { state, setOn, start, register, unregister, reply, saveImage, close, dir: o.dir, exe };
+  return { state, setOn, start, register, unregister, openCodex, reply, saveImage, close, dir: o.dir, exe };
 }
 
 module.exports = { EXE, SERVER, createLlmLink, tomlAdd, tomlRemove, tomlCommand, othersSame, safeName };

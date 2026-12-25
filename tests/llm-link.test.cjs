@@ -27,7 +27,7 @@ function app(more) {
     startScreenOn: () => false, closeBusyWhat: () => '', painting: false, brushStroke: null, animPlaying: false, animT: null, updateUndoBtns: () => log.push('btns'),
     TA_DATE_RE: /^(오늘|내일|모레|\d+일)/, AUTO_TITLE_RE: /강수량|기온|적설/, AUTO_UNIT_RE: /^단위/, pushUndo: () => undoStack.push({ n: undoStack.length }), renderTexts: () => log.push('texts'), refreshPanel: () => {}, log, ...more,
   };
-  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, LLM_FIRST, llmZones, llmTextOf, llmLabelGroups, llmInk, labelPlace, llmDay, llmSpan, llmLabelIdx, llmTypKey, llmTypPick, llmTypMeets, llmCityName, llmShortNames, keepTitleWords };', c);
+  vm.createContext(c); vm.runInContext(SRC + '\n;this.api = { LLM_CMDS, LLM_READ, llmResolve, llmColor, llmRun, llmMenuHTML, llmStartHTML, llmReady, llmWire, llmStart, _llm, LLM_FIRST, llmZones, llmTextOf, llmLabelGroups, llmInk, labelPlace, llmDay, llmSpan, llmLabelIdx, llmTypKey, llmTypPick, llmTypMeets, llmCityName, llmShortNames, keepTitleWords };', c);
   return c;
 }
 const Z = (id, sido, zone, gu) => ({ id, sido, zone, ...(gu ? { gu } : {}) });
@@ -209,12 +209,47 @@ test('첫 대화 글 — 연결된 뒤에만 [첫 대화 글 복사], 펼쳐 보
   assert.ok(reg.includes('Codex가 이 앱을 쓰게 하기') && F.includes("'Codex가 이 앱을 쓰게 하기'") && F.includes("'AI 연결'")); assert.match(html, /AI 연결/); assert.ok(F.length < 1600, '길이 ' + F.length);
 });
 
+test('Codex로 시작 — 설정 메뉴 단추(앱이 있을 때), 창의 단계: 없음·연결 전·꺼짐·다른 자리·연결됨·막 연결함·열었음', () => {
+  const { api } = app(), on = { on: true, open: true, codex: true, registered: true, app: true }, H = api.llmStartHTML;
+  assert.match(api.llmMenuHTML(on), /class="pri" data-llm-act="start">Codex로 시작<[\s\S]*class="llmCopy" data-llm-act="copy">첫 대화 글 복사</); assert.doesNotMatch(api.llmMenuHTML({ ...on, app: false }), /data-llm-act="start"/);
+  const acts = (h) => [...h.matchAll(/data-llm-start="(\w+)"/g)].map((m) => m[1]).join(' ');
+  assert.equal(acts(H(null)), 'check'); assert.match(H({ codex: false }), /이 PC에 Codex가 없어요/);
+  assert.equal(acts(H({ codex: true })), 'link'); assert.match(H({ codex: true }), /Codex에 연결하기[\s\S]*llmStep off/); assert.match(H({ ...on, on: false }), /data-llm-start="link">켜기</); assert.match(H({ codex: true, other: true }), /이 앱으로 바꾸기/);
+  const ready = H(on); assert.equal(acts(ready), 'open copy'); assert.match(ready, /llmStep done[\s\S]*tossBtn pri" data-llm-start="open">Codex 새 대화 열기</); assert.doesNotMatch(ready, /껐다 켜/);
+  assert.match(H(on, { fresh: true }), /먼저 완전히 껐다 켜 주세요/); assert.match(H(on, { opened: true }), /새 대화를 열었어요[\s\S]*다시 열기/);
+  assert.equal(acts(H({ ...on, app: false })), 'copy'); assert.match(H(on, { note: '메모<' }), /메모&lt;/); assert.ok(!/\p{Extended_Pictographic}/u.test(ready));
+});
+
+test('Codex로 시작 — 연결돼 있으면 바로 열고, 막 연결했으면 사람이 누를 때, 못 열면 글을 복사, 첫 지도가 그려지면 창이 닫힌다', async () => {
+  const run = async (st, o = {}) => {
+    const log = [], el = (x) => ({ classList: { add() {} }, contains: () => false, querySelector: () => null, focus() {}, isConnected: true, ...x }), band = {}, box = {}; let call = null;
+    const d = { llmState: async () => ({ ...st }), llmSet: async () => { log.push('set'); st.on = true; return { ...st }; }, llmCodex: async () => { log.push('reg'); st.registered = true; return { ok: true }; },
+      llmOpen: async () => { log.push('open'); return { ok: !o.bad }; }, onLlmCall: (f) => { call = f; }, onLlmState: () => {}, llmReply: () => log.push('reply') };
+    let start = !o.working, modal = null;
+    const c = app({ window: { wcgDesktop: d }, navigator: { clipboard: { writeText: async (t) => { log.push('copy ' + t.length); } } }, document: { activeElement: null }, startScreenOn: () => start, closeCgSetup: () => log.push('scene-close'), _closeMenu: null,
+      $: (s) => (s === '#cgsCodex' ? band : s === '#llmBox' ? box : null),
+      tossModal: (t) => { modal = { ov: el(), body: el(), card: el(), close: () => { log.push('close'); t.onClose(); } }; return modal; } });
+    c.api.llmWire(); assert.equal(band.hidden, false); await band.onclick();
+    const click = async (a) => { const b = { dataset: { llmStart: a } }; modal.body.onclick({ target: { closest: () => b } }); for (let i = 0; i < 20; i++) await null; await new Promise((r) => setTimeout(r, 0)); };
+    return { c, log, click, html: () => modal.body.innerHTML, call: (n) => call({ id: 1, name: n, args: {} }), begin: () => { start = false; } };
+  };
+  const on = { on: true, open: true, codex: true, registered: true, app: true };
+  const a = await run({ ...on }); assert.deepEqual(a.log, ['open'], '시작 화면이면 장면 설정 창은 둔다'); assert.match(a.html(), /새 대화를 열었어요/);
+  a.c.api.LLM_CMDS.get_status = async () => ({}); a.c.api.LLM_CMDS.set_scene = async () => { a.begin(); return {}; };
+  await a.call('get_status'); assert.ok(!a.log.includes('close')); await a.call('set_scene'); assert.deepEqual(a.log.slice(-2), ['reply', 'close']); assert.equal(a.c.api._llm.start, null);
+  assert.deepEqual((await run({ ...on }, { working: true })).log, ['open', 'scene-close']);
+  const b = await run({ on: false, codex: true, registered: false, app: true }); assert.deepEqual(b.log, []); await b.click('link'); assert.deepEqual(b.log, ['set', 'reg']); assert.match(b.html(), /먼저 완전히 껐다 켜 주세요[\s\S]*Codex 새 대화 열기/); await b.click('open'); assert.equal(b.log.at(-1), 'open');
+  const x = await run({ ...on }, { bad: true }); assert.match(x.log.join(), /open,copy \d+/); assert.match(x.html(), /Codex를 열지 못했어요\. 글을 복사해 뒀으니/);
+});
+
 test('배선 — 데스크톱에서만 보이는 묶음, 부팅에서 연결, 메인·프리로드 이름, 설치판에 담김', () => {
   assert.match(html, /<div class="cfgGroup" id="cfgLlmGroup" hidden>[\s\S]{0,200}<div class="llmBox" id="llmBox"><\/div>/);
   assert.match(read('js/boot.js'), /^llmWire\(\);$/m);
   const pre = read('desktop/preload.js'), main = read('desktop/main.js');
-  for (const n of ['llmState', 'llmSet', 'llmCodex', 'llmSaveImage', 'llmReply', 'onLlmCall', 'onLlmState']) { assert.ok(pre.includes(n + ':'), n); assert.ok(SRC.includes('.' + n), n); }
-  for (const n of ['wcg:llm-state', 'wcg:llm-set', 'wcg:llm-codex', 'wcg:llm-save-image', 'wcg:llm-reply']) assert.ok(main.includes(`'${n}'`) && pre.includes(`'${n}'`), n);
+  for (const n of ['llmState', 'llmSet', 'llmCodex', 'llmOpen', 'llmSaveImage', 'llmReply', 'onLlmCall', 'onLlmState']) { assert.ok(pre.includes(n + ':'), n); assert.ok(SRC.includes('.' + n), n); }
+  assert.match(html, /<div class="cgsBody">\s*<!--[^>]*-->\s*<button type="button" class="cgsCodex" id="cgsCodex" hidden>[\s\S]{0,1400}Codex로 시작<\/span>\s*<\/button>\s*<section class="cgsPane cgsPaneRes"/); assert.match(html, /\.cgsCodex\[hidden\] \{ display: none; \}/);
+  assert.match(main, /canOpen: \(\) => \(TEST_MODE \|\| INSTALL_TEST/); assert.match(main, /openUrl: \(u\) => \(TEST_MODE \|\| INSTALL_TEST \? console\.log/);   // 시험은 진짜 Codex 를 열지 않는다
+  for (const n of ['wcg:llm-state', 'wcg:llm-set', 'wcg:llm-codex', 'wcg:llm-open', 'wcg:llm-save-image', 'wcg:llm-reply']) assert.ok(main.includes(`'${n}'`) && pre.includes(`'${n}'`), n);
   const B = require('../tools/build-installer.cjs'); for (const f of ['desktop/llm-link.js', 'desktop/llm-tools.js', 'desktop/helper/WeatherCG-LLM.exe']) assert.ok(B.REQUIRED.includes(f), f);
   assert.doesNotMatch(SRC, /\beval\(|new Function/);
 });

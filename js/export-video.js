@@ -260,7 +260,7 @@ async function pingHelper() {
 }
 // 헬퍼 상태를 화면에 반영 — 제목줄 렌치(설정) 버튼의 빨간 점(구버전, 웹판만) + 설정 메뉴 맨 아래 '기능 확장팩' 한 줄.
 // 데스크톱 앱은 확장팩이 앱에 내장이라 점을 띄우지 않고, 한 줄도 '앱에 내장됨'만(누를 것 없음).
-const HELPER_BTN_TIP = '설정 — 앱 업데이트';
+const HELPER_BTN_TIP = '설정 — AI 연결·앱 버전';
 function applyHelperState(st) {
   const b = $('#helperBtn');
   if (b) {
@@ -277,13 +277,6 @@ function applyHelperState(st) {
   if (WNS_DESKTOP) {
     html = st.up ? '렌더·불러오기 기능 · <b>앱에 내장됨</b>' : '렌더·불러오기 기능 <b>응답 없음</b> — 앱 다시 실행 안내';
     if (!st.up) act = () => wnsHelperOffNotice('off');
-    // 앱 버전(desktop/main.js app.getVersion — 설치판은 빌드한 판) — 줄 앞에. 숫자·점 꼴만 보인다(옛 메인 = 없음)
-    const av = String(window.wcgDesktop.appVersion || '');
-    if (/^[0-9][0-9A-Za-z.+-]{0,31}$/.test(av)) {
-      const vt = '앱 ' + av + (window.wcgDesktop.packaged ? '' : ' 개발판');
-      html = vt + ' · ' + html;
-      row.title = '날씨 CG ' + vt + (st.up ? ' — 렌더·불러오기 기능 앱에 내장됨' : '');
-    }
   } else {
     html = k === 'ok' ? `기능 확장팩 · <b>실행 중</b> · 버전 ${st.ver}`
       : k === 'old' ? `기능 확장팩 · <b>구버전</b>(${st.ver || '버전 없음'}) — 다시 실행 방법`

@@ -21,7 +21,7 @@ const LLM_AIR = {   // kind → 지도 종류·결과 카드·고를 것
 };
 const LLM_AIR_CARD = { life: '#lifeResult', dust: '#dustResult', dustFcst: '#dfcResult' };
 const LLM_FRESH_MS = 20 * 60e3;   // 불러온 예보 목록을 다시 안 받고 쓰는 시간
-const _llm = { running: '', fcAt: 0, fc: null, state: null, note: '' };
+const _llm = { running: '', fcAt: 0, fc: null, state: null, note: '', fresh: false, start: null };   // fresh = 이번에 막 등록함(Codex 를 껐다 켜야 보인다), start = 떠 있는 'Codex로 시작' 창
 const llmDesk = () => { const d = window.wcgDesktop; return d && typeof d.llmState === 'function' && typeof d.onLlmCall === 'function' ? d : null; };
 const llmNorm = (v) => String(v == null ? '' : v).normalize('NFKC').toLowerCase().replace(/[\s·.,/\-()]/g, '');
 const llmStem = (v) => { const n = llmNorm(v); return n.length > 2 ? n.replace(/(특별자치시|특별자치도|특별시|광역시|시|군|구)$/, '') : n; };
@@ -525,8 +525,8 @@ function llmMenuHTML(s, note, show) {
   if (s.on) {
     h += '<div class="updNewBox">';
     if (!s.codex) h += '<p class="updEmpty">이 PC에 Codex가 없어요. Codex를 설치하고 한 번 켠 뒤 다시 열어 주세요.</p>';
-    else if (s.registered) h += '<p class="updEmpty">Codex에 연결돼 있어요. 처음이면 아래 글을 복사해 Codex 첫 대화에 붙여 넣으세요. 연결을 확인하고 할 수 있는 일을 알려 줘요.</p>'
-      + '<div class="btns"><button type="button" class="pri" data-llm-act="copy">첫 대화 글 복사</button></div>'
+    else if (s.registered) h += `<p class="updEmpty">${s.app ? 'Codex에 연결돼 있어요. 누르면 첫 글이 채워진 Codex 새 대화가 열려요. 보내기만 누르세요.' : 'Codex에 연결돼 있어요. 처음이면 아래 글을 복사해 Codex 첫 대화에 붙여 넣으세요.'}</p>`
+      + `<div class="btns">${s.app ? '<button type="button" class="pri" data-llm-act="start">Codex로 시작</button>' : ''}<button type="button" class="${s.app ? 'llmCopy' : 'pri'}" data-llm-act="copy">첫 대화 글 복사</button></div>`
       + (show ? `<div class="llmFirst" tabindex="0">${llmEsc(LLM_FIRST)}</div>` : '')
       + `<div class="llmReg"><button type="button" class="updCheck" data-llm-act="show" aria-expanded="${show ? 'true' : 'false'}">${show ? '글 접기' : '글 보기'}</button><button type="button" class="updCheck" data-llm-act="off">연결 풀기</button></div>`;
     else h += `<p class="updEmpty">${s.other ? '다른 자리의 날씨 CG에 연결돼 있어요. 이 앱으로 바꿀까요?' : '이 PC에서 한 번만 하면 돼요. Codex 설정 파일에 이 앱을 적어 두고, 고치기 전 사본도 남겨요.'}</p>`
@@ -537,7 +537,7 @@ function llmMenuHTML(s, note, show) {
   if (note) h += `<p class="hint updNote llmNote">${llmEsc(note)}</p>`;
   return h + '</div>';
 }
-function llmMenuRender() { const b = $('#llmBox'); if (b) b.innerHTML = llmMenuHTML(_llm.state, _llm.note, _llm.show); }
+function llmMenuRender() { const b = $('#llmBox'); if (b) b.innerHTML = llmMenuHTML(_llm.state, _llm.note, _llm.show); llmStartRender(); }
 const LLM_REG_ERR = {
   'no-codex': '이 PC에 Codex가 없어요.', 'no-bridge': '연결 프로그램이 없어요. 앱을 다시 설치해 주세요.', inline: 'Codex 설정 파일이 특별한 꼴이라 자동으로 못 적어요. 담당자에게 알려 주세요.',
   unsafe: 'Codex 설정 파일을 안전하게 고칠 수 없어 그대로 뒀어요. 담당자에게 알려 주세요.', write: 'Codex 설정 파일에 쓰지 못했어요. Codex를 끄고 다시 눌러 주세요.',
@@ -545,12 +545,14 @@ const LLM_REG_ERR = {
 async function llmMenuAct(act) {
   const d = llmDesk(); if (!d) return;
   if (act === 'show') { _llm.show = !_llm.show; llmMenuRender(); return; }
+  if (act === 'start') { llmMenuRender(); if (_closeMenu) _closeMenu(); llmStart(); return; }
   if (act === 'copy') {
     const ok = await llmCopy(LLM_FIRST); if (!ok) _llm.show = true;
     _llm.note = ok ? '복사했어요. Codex 새 대화에 붙여 넣고 보내세요.' : '복사하지 못했어요. 위 글을 직접 골라 복사해 주세요.';
     llmMenuRender(); return;
   }
   let r = null; try { r = await d.llmCodex(act === 'on'); } catch (e) { r = null; }
+  if (r && r.ok) _llm.fresh = act === 'on';
   _llm.note = r && r.ok ? (act === 'on' ? 'Codex에 연결했어요. Codex를 완전히 껐다 켠 뒤, 새 대화에 첫 대화 글을 붙여 넣으세요.' : 'Codex 연결을 풀었어요.') : LLM_REG_ERR[r && r.err] || '하지 못했어요. 다시 눌러 주세요.';
   try { _llm.state = await d.llmState(); } catch (e) { /* 그대로 */ }
   llmMenuRender();
@@ -562,17 +564,83 @@ async function llmMenuToggle(want) {
   _llm.note = want && !(s && s.on) ? '켜지 못했어요. 앱을 껐다 켠 뒤 다시 해 주세요.' : '';
   llmMenuRender();
 }
+// ===================== 'Codex로 시작' — 장면 설정 창 맨 위 띠(#cgsCodex)·설정 메뉴 단추(12-25 사용자) =====================
+// 연결돼 있으면 곧바로 Codex 새 대화가 첫 글이 채워진 채 열린다(보내기는 사람이). 아니면 작은 창에서 먼저 연결한다. 여는 주소·글은 메인이 만든다(desktop/llm-link.js openCodex)
+const LLM_EX = ['내일 아침 최저기온 칠하고 주요 도시 숫자도 달아줘', '지금 발효 중인 특보 칠해줘', '서울지도에서 송파 강남 서초 → 강동 광진 성동 순서로 옅은 빨강에서 파랑으로 바뀌게 해줘'];
+const LLM_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const llmReady = (s) => !!(s && s.on && s.codex && s.registered);
+// 창 안(순수 함수) — s = 메인의 상태, o = { opened(열었음), fresh(막 등록함), note }
+function llmStartHTML(s, o) {
+  s = s || {}; o = o || {};
+  const ok = llmReady(s);
+  const btn = (act, label, pri) => `<button type="button" class="tossBtn ${pri ? 'pri' : 'ghost'}" data-llm-start="${act}">${label}</button>`;
+  const step = (n, done, off, title, desc, btns) => `<li class="llmStep${done ? ' done' : ''}${off ? ' off' : ''}"><span class="llmStepNo">${done ? LLM_CHECK : n}</span><div class="llmStepTxt"><b>${title}</b><p>${desc}</p>${btns ? `<div class="llmStepBtns">${btns}</div>` : ''}</div></li>`;
+  const one = ok ? step(1, true, false, '날씨 CG와 Codex가 연결됐어요', '켜 둔 동안만 Codex가 이 앱을 움직여요. 한 일은 되돌리기로 돌아가고, 파일을 지우거나 덮어쓰지 않아요.')
+    : !s.codex ? step(1, false, false, '이 PC에 Codex가 없어요', 'Codex를 설치하고 한 번 켠 뒤 다시 확인해 주세요.', btn('check', '다시 확인', true))
+    : s.registered ? step(1, false, false, '연결을 켜 주세요', '켜 둔 동안만 Codex가 이 앱을 움직여요. 한 일은 되돌리기로 돌아가고, 파일을 지우거나 덮어쓰지 않아요.', btn('link', '켜기', true))
+    : step(1, false, false, s.other ? '다른 자리의 날씨 CG에 연결돼 있어요' : 'Codex와 연결해 주세요', '이 PC에서 한 번만 하면 돼요. Codex 설정 파일에 이 앱을 적어 두고, 고치기 전 사본도 남겨요.', btn('link', s.other ? '이 앱으로 바꾸기' : 'Codex에 연결하기', true));
+  const again = o.fresh ? '<b>Codex가 켜져 있었다면 먼저 완전히 껐다 켜 주세요.</b> 그래야 날씨 CG를 찾아요. ' : '';
+  const two = step(2, false, !ok, o.opened ? 'Codex 새 대화를 열었어요' : 'Codex에서 말로 시키세요',
+    o.opened ? '채워진 글을 보내면 연결을 확인하고, 무엇을 만들지 물어봐요. 날씨 CG 도구가 없다고 하면 Codex를 완전히 껐다 켠 뒤 [다시 열기]를 누르세요.'
+      : s.app ? again + '첫 글이 채워진 새 대화가 열려요. 보내기만 누르세요.' : again + '아래 글을 복사해 Codex 새 대화에 붙여 넣고 보내세요.',
+    !ok ? '' : s.app ? btn('open', o.opened ? '다시 열기' : 'Codex 새 대화 열기', !o.opened) + btn('copy', '첫 대화 글 복사') : btn('copy', '첫 대화 글 복사', true));
+  return `<ol class="llmSteps">${one}${two}</ol>${o.note ? `<p class="llmStartNote" role="status">${llmEsc(o.note)}</p>` : ''}`
+    + `<div class="llmEx"><b>그다음엔 이렇게 시켜 보세요</b><ul>${LLM_EX.map((t) => `<li>${llmEsc(t)}</li>`).join('')}</ul></div>`;
+}
+function llmStartRender() {
+  const st = _llm.start; if (!st || !st.m.ov.isConnected) return;
+  const h = llmStartHTML(_llm.state, { opened: st.opened, fresh: _llm.fresh, note: st.note }); if (h === st.html) return;
+  const had = st.m.body.contains(document.activeElement);
+  st.m.body.innerHTML = st.html = h;
+  if (had) (st.m.body.querySelector('.tossBtn.pri') || st.m.card).focus({ preventScroll: true });   // 다시 그리며 사라진 단추의 포커스
+}
+async function llmStart() {
+  const d = llmDesk(); if (!d) return;
+  try { _llm.state = await d.llmState(); } catch (e) { /* 마지막 상태로 */ }
+  const m = tossModal({ title: 'Codex로 시작', sub: '말로 시키면 Codex가 지도를 그려요', wide: true, onClose: () => { if (_llm.start && _llm.start.m === m) _llm.start = null; } });
+  m.card.classList.add('llmStartCard');
+  _llm.start = { m, opened: false, note: '', html: '' };
+  m.body.onclick = (e) => { const b = e.target.closest('[data-llm-start]'); if (b && !b.disabled) { b.disabled = true; llmStartAct(b.dataset.llmStart); } };
+  llmStartRender();
+  if (llmReady(_llm.state) && _llm.state.app && !_llm.fresh) await llmStartAct('open');   // 이미 연결돼 있으면 바로 연다
+}
+async function llmStartAct(act) {
+  const d = llmDesk(), st = _llm.start; if (!d || !st) return;
+  const copied = '복사했어요. Codex 새 대화에 붙여 넣고 보내세요.', notCopied = '복사하지 못했어요. 설정(렌치) 메뉴의 AI 연결에서 [글 보기]로 직접 복사해 주세요.';
+  st.note = '';
+  if (act === 'copy') st.note = await llmCopy(LLM_FIRST) ? copied : notCopied;
+  else if (act === 'open') {
+    let r = null; try { r = await d.llmOpen(); } catch (e) { r = null; }
+    if (r && r.ok) { st.opened = true; if (!startScreenOn()) closeCgSetup(); }   // 시작 화면이면 장면 설정 창은 둔다 — Codex 가 고르면(set_scene) 저절로 닫힌다
+    else st.note = 'Codex를 열지 못했어요. ' + (await llmCopy(LLM_FIRST) ? '글을 복사해 뒀으니 Codex 새 대화에 붙여 넣으세요.' : notCopied);
+  } else {
+    if (act === 'link') {
+      let s = null; try { s = await d.llmSet(true); } catch (e) { s = null; }
+      if (!s || !s.on) st.note = '켜지 못했어요. 앱을 껐다 켠 뒤 다시 해 주세요.';
+      else if (!s.registered) { let r = null; try { r = await d.llmCodex(true); } catch (e) { r = null; } if (r && r.ok) _llm.fresh = true; else st.note = LLM_REG_ERR[r && r.err] || '하지 못했어요. 다시 눌러 주세요.'; }
+    }
+    try { _llm.state = await d.llmState(); } catch (e) { /* 그대로 */ }
+  }
+  st.html = ''; llmMenuRender();   // 누른 단추를 되살리려고 꼭 다시 그린다
+}
+// Codex 가 화면을 바꾸기 시작하면 안내 창은 비킨다
+function llmStartSeen(name, r) {
+  _llm.fresh = false;
+  const st = _llm.start; if (st && r && r.ok && !LLM_READ.has(name) && !startScreenOn()) st.m.close();
+}
 // 부팅 배선(js/boot.js) — 데스크톱만. 메인이 건넨 명령을 돌리고 답한다
 function llmWire() {
   const d = llmDesk(), g = $('#cfgLlmGroup'), box = $('#llmBox');
+  const band = $('#cgsCodex');
   if (g) g.hidden = !d;
+  if (band) { band.hidden = !d; band.onclick = d ? llmStart : null; }
   if (!d) return;
   if (box) {
     box.onchange = (e) => { if (e.target && e.target.id === 'llmOn') llmMenuToggle(e.target.checked); };
     box.onclick = (e) => { const b = e.target.closest('[data-llm-act]'); if (b && !b.disabled) { b.disabled = true; llmMenuAct(b.dataset.llmAct); } };
   }
   d.onLlmState((s) => { if (s) { _llm.state = s; llmMenuRender(); } });
-  d.onLlmCall(async (q) => { if (q) d.llmReply(q.id, await llmRun(String(q.name || ''), q.args)); });
+  d.onLlmCall(async (q) => { if (!q) return; const name = String(q.name || ''), r = await llmRun(name, q.args); d.llmReply(q.id, r); llmStartSeen(name, r); });
   d.llmState().then((s) => { _llm.state = s; llmMenuRender(); }, () => {});
   llmMenuRender();
 }

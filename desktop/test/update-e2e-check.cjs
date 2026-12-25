@@ -100,12 +100,11 @@ $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(
   return String(spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', enc], { encoding: 'utf8', windowsHide: true, timeout: 60000 }).stdout || '').trim();
 }
 
-// 화면 읽기 식(CDP Runtime.evaluate) — 맨 위 토스 팝업, 설정 메뉴 '앱 업데이트' 묶음
+// 화면 읽기 식(CDP Runtime.evaluate) — 맨 위 토스 팝업, 설정 메뉴 '앱 버전' 묶음
 const POP = `(() => { const ov = document.querySelector('#tossOv:not(.popClosing)'); if (!ov) return null; return { title: ov.querySelector('.tossTitle').textContent, body: ov.querySelector('.tossBody').innerText, buttons: [...ov.querySelectorAll('.tossFoot button')].map((b) => b.textContent.trim()), bar: (ov.querySelector('.updBar i') || { style: {} }).style.width || '' }; })()`;
 const MENU = `(() => { const box = document.querySelector('#updBox'), drop = document.querySelector('#menuDrop'); const t = (s) => (box.querySelector(s) || {}).textContent || '';
-  return { open: drop.classList.contains('on') && getComputedStyle(document.querySelector('#cfgUpdGroup')).display !== 'none', pill: t('.updPill'), cur: t('.updNowVer'), newVer: t('.updNewHead b'),
+  return { open: drop.classList.contains('on') && getComputedStyle(document.querySelector('#cfgUpdGroup')).display !== 'none', cur: t('.updNowVer'), newVer: t('.updNewHead b'),
     newNotes: [...box.querySelectorAll('.updNewBox li')].map((x) => x.textContent), install: !!box.querySelector('[data-upd-act="install"]:not([disabled])'),
-    hist: [...box.querySelectorAll('.updHistHead b')].map((x) => x.textContent), rollback: [...box.querySelectorAll('[data-upd-act="rollback"]:not([disabled])')].map((b) => b.dataset.ver),
     badge: document.querySelector('#helperBtn').classList.contains('updNew') }; })()`;
 const CLOSE_BOOT_POPS = `(() => { const t = document.querySelector('#tourWrap.on'); if (t) document.querySelector('#tourClose').click(); const x = document.querySelector('#tossOv:not(.popClosing) .tossX'); if (x) x.click(); if (typeof cgSetupIsOpen === 'function' && cgSetupIsOpen()) closeCgSetup(); })()`;
 
@@ -275,7 +274,7 @@ async function main() {
     out.steps.desk = await La.evalJs(`({ appVersion: window.wcgDesktop.appVersion, packaged: window.wcgDesktop.packaged, groupVisible: !document.querySelector('#cfgUpdGroup').hidden, badge: document.querySelector('#helperBtn').classList.contains('updNew'), anim: getComputedStyle(document.querySelector('#helperBtn')).animationName })`);
     if (!popup) { fail('업데이트 팝업이 안 뜸'); out.mainLog = La.log.slice(-2000); return out; }
     await La.shot('A-popup.png');
-    out.steps.menuA = await openMenu(La, (m) => /새 판/.test(m.pill));
+    out.steps.menuA = await openMenu(La, (m) => /새 판/.test(m.newVer));
     await La.shot('A-menu.png');
     await La.evalJs(`(() => { if (typeof _closeMenu === 'function' && _closeMenu) _closeMenu(); })()`);
     const tClick = Date.now();
@@ -304,21 +303,15 @@ async function main() {
     out.steps.relaunchB.msFromClick = Date.now() - tClick;
     if (!out.steps.relaunchB.found) { fail('B 가 다시 켜지지 않음'); return out; }
 
-    // 5) 이전 판으로 되돌리기 — B 를 점검 모드로 띄워 메뉴 [이 판으로 설치](1.0.0) → 확인 팝업 → [되돌리기]
+    // 5) 이전 판으로 되돌리기 — B 를 점검 모드로 띄워 앱의 되돌리는 길(updInstall rollback)로 1.0.0 — 화면 단추는 12-25에 뺐다
     const Lb = await launch('B');
     if (Lb.err) { fail('B 화면을 못 찾음'); out.mainLog = Lb.log.slice(-1500); return out; }
     await settle(Lb, null);
-    out.steps.menuB = await openMenu(Lb, (m) => m.rollback.length > 0);
+    out.steps.menuB = await openMenu(Lb, (m) => !!m.cur);
     await Lb.shot('B-menu.png');
-    await Lb.evalJs(`document.querySelector('#updBox [data-upd-act="rollback"][data-ver="${vA}"]').click()`);
-    let ask = null;
-    for (let i = 0; i < 25 && !ask; i++) { await sleep(200); const p = await Lb.evalJs(POP); if (p && /되돌릴까요/.test(p.title)) ask = p; }
-    out.steps.rollbackAsk = ask;
-    if (!ask) { fail('되돌리기 확인 팝업이 안 뜸'); return out; }
-    await Lb.shot('B-rollback-ask.png');
     human('되돌리기 — 관리자 확인 창이 뜨면 [예]를 눌러 주세요(3/4)');
     const tRb = Date.now();
-    out.steps.rollbackClick = await followInstall(Lb, `document.querySelector('#tossOv [data-go]').click()`, '되돌리기를 시작했어요');
+    out.steps.rollbackClick = await followInstall(Lb, `(() => { if (typeof _closeMenu === 'function' && _closeMenu) _closeMenu(); updInstall({ version: '${vA}', current: '${vB}' }, { rollback: true }); })()`, '되돌리기를 시작했어요');
     Lb.close();
     mainLogs.push(...Lb.log.split(/\r?\n/).filter((l) => /\[update\]/.test(l)));
     out.steps.uiB = uiPidOf(Lb.log);
@@ -335,7 +328,7 @@ async function main() {
     out.steps.again = { popup: popup2 && popup2.title, appVersion: await Lc.evalJs('window.wcgDesktop.appVersion') };
     await Lc.evalJs(`(() => { const b = document.querySelector('#tossOv [data-later]'); if (b) b.click(); })()`);
     await sleep(600);
-    out.steps.again.menu = await openMenu(Lc, (m) => /새 판/.test(m.pill));
+    out.steps.again.menu = await openMenu(Lc, (m) => /새 판/.test(m.newVer));
     out.steps.again.install = await followInstall(Lc, `document.querySelector('#updBox [data-upd-act="install"]').click()`, '설치 직전까지 확인했어요');
     Lc.close();
     mainLogs.push(...Lc.log.split(/\r?\n/).filter((l) => /\[update\]/.test(l)));
@@ -395,8 +388,7 @@ async function main() {
   want(s.desk && s.desk.appVersion === vA && s.desk.packaged === true && s.desk.groupVisible, 'A 다리·설정 메뉴 묶음');
   want(s.desk && s.desk.badge && s.desk.anim === 'updBreath', '새 판인데 렌치가 안 깜빡임');
   want(s.popup && s.popup.body.includes('새 판 ' + vB) && /판만 올린 설치 시험판/.test(s.popup.body), '팝업 내용');
-  want(s.menuA && s.menuA.pill === `새 판 ${vB} 있어요` && s.menuA.cur === vA && s.menuA.install && JSON.stringify(s.menuA.hist) === JSON.stringify([vB, vA])
-    && !s.menuA.rollback.length && s.menuA.badge, 'A 메뉴(새 판·내역·되돌릴 판 없음·연 뒤에도 깜빡임 유지)');
+  want(s.menuA && s.menuA.newVer === `새 판 ${vB}` && s.menuA.cur === vA && s.menuA.install && s.menuA.badge, 'A 메뉴(새 판·연 뒤에도 깜빡임 유지)');
   want(s.installClick && s.installClick.exited, 'A 가 안 꺼짐');
   want(s.installClick && s.installClick.last && s.installClick.last.widths && s.installClick.last.widths.length > 0, '받기 진행 막대가 안 움직임');
   want(s.relaunchB && reV(vB).test(String(s.relaunchB.exeVersion)) && s.relaunchB.asarVersion === vB, '다시 켜진 앱 판이 ' + vB + ' 이 아님');
@@ -422,8 +414,7 @@ async function main() {
     }
   };
   uiOk(s.relaunchB, s.uiA, 'A');
-  want(s.menuB && s.menuB.pill === '최신이에요' && s.menuB.cur === vB && JSON.stringify(s.menuB.rollback) === JSON.stringify([vA]), 'B 메뉴(최신·되돌릴 판 ' + vA + ')');
-  want(s.rollbackAsk && s.rollbackAsk.title.startsWith(vA) && /되돌릴까요\?$/.test(s.rollbackAsk.title) && JSON.stringify(s.rollbackAsk.buttons) === '["취소","되돌리기"]', '되돌리기 확인 팝업');
+  want(s.menuB && !s.menuB.newVer && s.menuB.cur === vB, 'B 메뉴(지금 판만)');
   want(s.rollbackClick && s.rollbackClick.started && s.rollbackClick.exited, '되돌리기 시작·B 꺼짐');
   want(s.relaunchA && reV(vA).test(String(s.relaunchA.exeVersion)) && s.relaunchA.asarVersion === vA, '되돌린 앱 판이 ' + vA + ' 이 아님');
   want(s.relaunchA && /--updated/.test(s.relaunchA.commandLine || ''), '되돌리기로 켠 것(--updated)이 아님');

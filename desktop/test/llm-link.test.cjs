@@ -51,7 +51,7 @@ test('Codex 설정 — 우리 묶음만 넣고 빼고, 다른 줄은 그대로',
 
 test('등록·풀기 — 고치기 전 사본, 다리 복사(쓰는 중이면 비켜 두기), Codex 없으면 알림', (t) => {
   const m = make(t), before = 'model = "x"\n';
-  assert.deepEqual(m.l.state(), { on: false, open: false, busy: '', last: null, codex: true, registered: false, other: false });
+  assert.deepEqual(m.l.state(), { on: false, open: false, busy: '', last: null, codex: true, registered: false, other: false, app: false });
   fs.writeFileSync(m.cfg, before);
   assert.deepEqual(m.l.register(), { ok: true });
   assert.equal(m.l.state().registered, true);
@@ -98,6 +98,20 @@ test('기억 — 켜 둔 채 껐으면 다음에 이어서, 처음이면 꺼짐.
   const r = await ask(m.link(), 'get_status'); n.close(); assert.ok(r.isError && /get_status 로 확인/.test(r.content[0].text));
   const w = make(t, { send: () => false }); await w.l.setOn(true);
   assert.match((await ask(w.link(), 'get_status')).content[0].text, /아직 준비되지/);
+});
+
+test('Codex로 시작 — 첫 글이 채워진 새 대화 주소만 연다, 앱이 없거나 못 열면 알림', async (t) => {
+  const opened = []; let has = true, bad = false;
+  const m = make(t, { canOpen: () => has, openUrl: async (u) => { if (bad) throw new Error('x'); opened.push(u); } });
+  assert.equal(m.l.state().app, true);
+  assert.deepEqual(await m.l.openCodex(), { ok: true });
+  const u = new URL(opened[0]);
+  assert.equal(u.protocol + '//' + u.host, 'codex://new'); assert.deepEqual([...u.searchParams.keys()], ['prompt']); assert.equal(u.searchParams.get('prompt'), T.START_TEXT);
+  assert.ok(opened[0].length <= 2081, '윈도에서 여는 주소 길이 한도 — 지금 ' + opened[0].length);
+  assert.ok(T.START_TEXT.includes(L.SERVER)); for (const n of T.START_TEXT.match(/\b[a-z]+_[a-z_]+\b/g)) assert.ok(T.toolOf(n), n);
+  bad = true; assert.deepEqual(await m.l.openCodex(), { ok: false, err: 'open' });
+  has = false; assert.deepEqual(await m.l.openCodex(), { ok: false, err: 'no-app' }); assert.equal(opened.length, 1);
+  assert.deepEqual(await make(t).l.openCodex(), { ok: false, err: 'no-app' });
 });
 
 test('이미지 저장 — 폴더 안에만, 새 이름으로만, PNG 만', (t) => {

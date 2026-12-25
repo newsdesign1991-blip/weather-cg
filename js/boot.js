@@ -163,7 +163,7 @@ if (tourWillOpen) setTimeout(() => tourOpen(false), 650);
 setTimeout(checkNoticeOnBoot, tourWillOpen ? 1500 : 600);
 // 구버전 헬퍼면 렌치(설정) 버튼에 빨간 점(웹판만) + 세션 첫 회 안내(공지 팝업 뒤에 오도록 조금 더 늦춤)
 setTimeout(checkHelperFreshOnBoot, tourWillOpen ? 2400 : 1300);
-// 앱 업데이트(데스크톱 — js/app-update.js): 설정 메뉴 '업데이트 확인'(데스크톱만 보임) + 메인이 새 판을 알리면 팝업(렌더·다른 팝업 뒤에). 웹판·옛 데스크톱은 아무것도 안 함
+// 앱 업데이트(데스크톱 — js/app-update.js): 설정 메뉴 '앱 버전'(데스크톱만 보임) + 메인이 새 판을 알리면 팝업(렌더·다른 팝업 뒤에). 웹판·옛 데스크톱은 아무것도 안 함
 updWire();
 // AI 연결(데스크톱 — js/llm-link.js): 설정 메뉴 'AI 연결' 묶음 + 메인이 건네는 Codex 명령 받기(켜 둔 때만 온다)
 llmWire();
