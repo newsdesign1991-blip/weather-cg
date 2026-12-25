@@ -19,7 +19,7 @@ function parserContext() {
   const context = {};
   vm.createContext(context);
   vm.runInContext(
-    sliceBetween('const KMA_TERMS = {', 'function bulAssignDir(') + '\nthis.parseBulletin = parseBulletin; this.bulToken = bulToken; this.bulTokens = bulTokens; this.termSiguns = termSiguns; this.bulNames = bulNames;',
+    sliceBetween('const KMA_TERMS = {', 'function bulAssignDir(') + '\nthis.parseBulletin = parseBulletin; this.bulToken = bulToken; this.bulTokens = bulTokens; this.termSiguns = termSiguns; this.bulNames = bulNames; this.BUL_COMBOS = BUL_COMBOS;',
     context,
     { filename: 'bulletin-parser.js' },
   );
@@ -112,6 +112,25 @@ test('묶어 부르는 이름(충남서해안·전남광주…·충북중.남부
   assert.ok(of('광주').has('광주'));
   assert.ok(of('충북').has('청주') && !of('충북').has('충주'), '충북은 중부·남부만');
   assert.equal(bulNames([{ province: '전남', dir: '없는말' }]), null);
+});
+
+test('묶음 이름은 예보용어 문서(2025-06 붙임 1·2)의 시군과 같다', () => {
+  const { termSiguns } = parserContext();
+  const eq = (k, s) => assert.deepEqual([...termSiguns(k)].sort(), s.split(' ').sort(), k);
+  eq('충남남부내륙', '공주 계룡 논산 금산 부여 청양'); eq('충남남동부', '공주 계룡 논산 금산'); eq('충남서부', '서산 당진 예산 홍성 태안 보령 서천 청양 부여');
+  eq('전북북부내륙', '진안 무주 장수 전주 익산 완주'); eq('전북남부내륙', '남원 임실 순창 정읍');
+  eq('전남서해안', '영광 함평 목포 영암 무안 신안 진도 해남'); eq('전남남동부', '여수 광양 고흥 보성 순천'); eq('전남북동부', '곡성 구례 화순');
+  eq('경북중부내륙', '안동 의성 청송'); eq('경북북서부', '상주 문경 예천'); eq('경남서부내륙', '진주 하동 산청 함양 거창 합천');
+  // 도 하나를 나눠 부르는 말들은 합치면 빠짐·겹침 없이 도 전체
+  const whole = (...ks) => { const l = ks.flatMap((k) => [...termSiguns(k)]).filter((n) => n !== '흑산도'); assert.equal(new Set(l).size, l.length, ks.join()); return l.length; };
+  assert.equal(whole('충남북서부', '충남북동부', '충남남서부', '충남남동부'), 15);
+  assert.equal(whole('전북북서부', '전북북동부', '전북남서부', '전북남동부'), 14);
+  assert.equal(whole('전남북서부', '전남북동부', '전남남서부', '전남남동부'), 22);
+  assert.equal(whole('경북북서부', '경북북동부', '경북중부', '경북남서부', '경북남동부'), 21);
+  assert.equal(whole('경남중부', '경남동부', '경남북서부', '경남남서부'), 18);
+  assert.equal(whole('전북서해안', '전북북부내륙', '전북남부내륙'), 14); assert.equal(whole('충남서해안', '충남북부내륙', '충남남부내륙'), 15);
+  // 조합 조각이 하나라도 안 풀리면 그만큼 빈다
+  for (const [k, v] of Object.entries(parserContext().BUL_COMBOS)) for (const p of v.split('+')) assert.ok(termSiguns(p), `${k} ← ${p}`);
 });
 
 test('전남광주·충남권 같은 묶음 이름은 그 표현에 드는 광역시까지 풀린다', () => {
