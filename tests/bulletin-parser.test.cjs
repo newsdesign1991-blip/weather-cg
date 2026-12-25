@@ -19,7 +19,7 @@ function parserContext() {
   const context = {};
   vm.createContext(context);
   vm.runInContext(
-    sliceBetween('const KMA_TERMS = {', 'function bulAssignDir(') + '\nthis.parseBulletin = parseBulletin; this.bulToken = bulToken; this.bulTokens = bulTokens;',
+    sliceBetween('const KMA_TERMS = {', 'function bulAssignDir(') + '\nthis.parseBulletin = parseBulletin; this.bulToken = bulToken; this.bulTokens = bulTokens; this.termSiguns = termSiguns; this.bulNames = bulNames;',
     context,
     { filename: 'bulletin-parser.js' },
   );
@@ -92,4 +92,51 @@ test('numeric-only fragments are not region tokens', () => {
   const { bulToken } = parserContext();
   assert.equal(bulToken('1'), null);
   assert.deepEqual(plain(bulToken('서해5도')), { island: '옹진' });
+});
+
+// 12-25: 2026-12-25 17시 통보문 적설을 칠하니 당진·공주·계룡·청주·광주가 비고 '5~15'가 '5~20'으로 읽혔다
+const TODAY = [
+  '- (충청권) 충남서해안: 3~8cm(많은 곳 충남남부서해안 10cm 이상)/ 세종.충남북부내륙: 1~5cm/ 대전.충남남부내륙, 충북중.남부: 1~3cm',
+  '- (전라권) 전북서해안.남부내륙, 전남광주서해안: 5~15cm(많은 곳 전라서해안 30cm 이상, 전북남부내륙 20cm 이상)/ 전남광주중부내륙.서부남해안: 3~8cm(많은 곳 10cm 이상)/ (25일) 전북북부내륙, 전남광주동부내륙: 1~5cm/ (25일) 전남광주남동부: 1cm 안팎',
+];
+test('묶어 부르는 이름(충남서해안·전남광주…·충북중.남부)도 시군이 하나도 안 빠진다', () => {
+  const { parseBulletin, bulNames, termSiguns } = parserContext();
+  const toks = TODAY.flatMap((l) => parseBulletin(l)).flatMap((g) => g.tokens);
+  assert.ok(toks.every((t) => !t.dir || termSiguns(t.province + t.dir)), '정확한 표로 다 풀린다');
+  const of = (...ps) => new Set(toks.filter((t) => ps.includes(t.province)).flatMap((t) => (t.dir ? [...termSiguns(t.province + t.dir)] : [t.province])));
+  const all = (...ks) => ks.flatMap((k) => [...termSiguns(k)]);
+  assert.deepEqual([...of('충남')].sort(), [...new Set(all('충남북부', '충남남부'))].sort());
+  assert.deepEqual([...of('전북')].sort(), [...new Set(all('전북북서부', '전북북동부', '전북남서부', '전북남동부'))].sort());
+  const jn = [...new Set(all('전남북서부', '전남북동부', '전남남서부', '전남남동부'))].filter((n) => n !== '흑산도').sort();
+  assert.deepEqual([...of('전남')].sort(), jn);
+  assert.ok(of('광주').has('광주'));
+  assert.ok(of('충북').has('청주') && !of('충북').has('충주'), '충북은 중부·남부만');
+  assert.equal(bulNames([{ province: '전남', dir: '없는말' }]), null);
+});
+
+test('전남광주·충남권 같은 묶음 이름은 그 표현에 드는 광역시까지 풀린다', () => {
+  const { bulTokens } = parserContext();
+  const t = (s) => plain(bulTokens(s)).map((x) => x.province + x.dir + (x.exclude ? '-' + x.exclude : '')).join(' ');
+  assert.equal(t('전남광주'), '전남 광주');
+  assert.equal(t('전남광주서해안.중부내륙.서부남해안'), '전남서해안 전남중부내륙 광주 전남서부남해안');
+  assert.equal(t('전남광주(서해안, 남동부 제외)'), '전남-서해안+남동부 광주');
+  assert.equal(t('전남광주(중부내륙 제외)'), '전남-중부내륙');
+  assert.equal(t('전북(서해안과 남부내륙 제외)'), '전북-서해안+남부내륙');
+  assert.equal(t('충남권북부, 충북중.북부'), '충남북부 세종 충북중부 충북북부');
+  assert.equal(t('광주.전남서부'), '광주 전남서부');
+  // '중.남부'의 '중'은 뒤 말의 끝을 빌린다. 그 밖의 말은 그대로
+  assert.equal(t('강원중.남부내륙.산지'), '강원중부내륙 강원남부내륙 강원산지');
+  assert.equal(t('강원영서.영동'), '강원영서 강원영동');
+});
+
+test('"많은 곳"이 여럿이어도 본 구간 숫자에 안 섞인다', () => {
+  const { parseBulletin } = parserContext();
+  const [, line] = TODAY, gs = plain(parseBulletin(line));
+  assert.equal(gs[0].labelTxt, '5~15');
+  assert.match(gs[0].regionText, /전라서해안 30⬆.*전북남부내륙 20⬆/);
+  assert.equal(gs.filter((g) => g.many).length, 0, '많은 곳을 합치면 본 구간 전체라 덧칠하지 않는다');
+  const [base, a, b, c] = plain(parseBulletin('- (전라권) 광주.전남: 50~100mm(많은 곳 전남동부남해안 200mm 이상, 전남서부남해안, 지리산부근 150mm 이상)'));
+  assert.equal(base.labelTxt, '50~100');
+  assert.deepEqual([a.labelTxt, a.tokens.length, b.labelTxt, b.tokens.map((t) => t.dir).join()], ['200⬆', 1, '150⬆', '서부남해안,지리산부근']);
+  assert.equal(c, undefined);
 });

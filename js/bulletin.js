@@ -167,6 +167,26 @@ const KMA_TERMS = {
     지리산부근: ['남원','구례','하동','산청','함양'],
   },
 };
+// 통보문이 '묶어서' 부르는 이름 — 위 기준표에는 북부·중부·남부로 나뉜 것만 있다(12-25). 여기 없으면 방향으로 어림잡게 돼
+// 당진(충남서해안)·청주(충북중)처럼 몇 곳이 빈 채 남았다. 위 표에 같은 이름이 있으면 이 줄이 이긴다. '도+표현'은 그 도의 시군에만 칠한다.
+const BUL_COMBOS = {
+  경기서해안: '경기북부서해안+경기남부서해안', 경기내륙: '경기북서내륙+경기북동내륙+경기남서내륙+경기남동내륙', 경기북부내륙: '경기북서내륙+경기북동내륙', 경기남부내륙: '경기남서내륙+경기남동내륙',
+  강원내륙: '강원북부내륙+강원중부내륙+강원남부내륙+태백',   // 태백은 산지지만 바닷가가 아니다 — 빼면 내륙 한가운데가 빈다
+  충남서해안: '충남북부서해안+충남남부서해안', 충남내륙: '충남북부내륙+충남남부내륙',
+  충남남부내륙: '충남중부내륙+충남남동내륙+충남남서내륙',   // 통보문은 충남 내륙을 북부·남부 둘로만 부른다(보관본 34건) — 공주·계룡은 남부(방위별 표의 충남남부)
+  전북서해안: '전북북부서해안+전북남부서해안', 전북내륙: '전북중부내륙+전북동부내륙', 전북서부: '전북북서부+전북남서부', 전북동부: '전북북동부+전북남동부', 전북북부: '전북북서부+전북북동부', 전북남부: '전북남서부+전북남동부',
+  전남서해안: '전남북부서해안+전남중부서해안+전남남부서해안', 전남남해안: '전남동부남해안+전남서부남해안', 전남해안: '전남서해안+전남남해안', 전남내륙: '전남중부내륙+전남동부내륙',
+  전남서부: '전남북서부+전남남서부', 전남동부: '전남북동부+전남남동부', 전남북부: '전남북서부+전남북동부', 전남남부: '전남남서부+전남남동부',
+  경북내륙: '경북북부내륙+경북남부내륙', 경남내륙: '경남중부내륙+경남동부내륙+경남서부내륙', 경남남해안: '경남중부남해안+경남서부남해안', 경남해안: '경남남해안', 경남지리산부근: '지리산부근', 전북지리산부근: '지리산부근', 전남지리산부근: '지리산부근',
+  전라서해안: '전북서해안+전남서해안', 전라동부내륙: '전북동부내륙+전남동부내륙',
+  전라권: '전북서부+전북동부+전남서부+전남동부+광주', 전라권서부: '전북서부+전남서부+광주', 전라권서해안: '전라서해안',
+  충청권: '충청권북부+충청권남부+충북중부', 충청권북부: '충북북부+충남북부+세종', 충청권남부: '충북남부+충남남부+대전',
+  경상권: '경상권남부+경북북부', 경상권남부: '경북남부+경남중부+경남동부+경남서부+대구+부산+울산',
+};
+// 조합으로 못 만드는 것은 시군을 그대로 적는다. 전북북부·남부내륙 = 방위별 표의 북부·남부에서 바닷가를 뺀 것
+const BUL_LISTS = {
+  전북북부내륙: ['전주', '익산', '완주', '무주', '진안', '장수'], 전북남부내륙: ['정읍', '남원', '임실', '순창'], 경북남동내륙: ['영천', '경산', '청도'],
+};
 // 괄호·점 뒤 제거(공통). JSON 이름은 이미 접미사가 없으므로 접미사 제거를 하면 안 된다('양구'의 끝 '구'까지 벗겨지는 사고 방지).
 const _stripParen = (s) => String(s).replace(/\([^)]*\)/g, '').replace(/[.·].*$/, '').trim();
 const jsonBase = (s) => _stripParen(s);                                                          // 기준표(JSON) 시군명 — 접미사 유지
@@ -187,6 +207,7 @@ function termMap() {
     }
   };
   walk(KMA_TERMS.방위별_분류); walk(KMA_TERMS.지형특성별_분류);
+  Object.assign(map, BUL_LISTS); Object.assign(combos, BUL_COMBOS);
   const resolve = (name, seen) => {
     name = termNorm(name);
     if (map[name]) return map[name];
@@ -209,8 +230,11 @@ function termMap() {
 function termSiguns(regionStr) {
   const m = termMap();
   const key = termNorm(regionStr);
-  return m[key] || null;
+  return m[key] || (/.높은산지$/.test(key) ? m[key.replace(/높은산지$/, '')] : null) || null;   // '전북동부 높은 산지' = 전북동부
 }
+
+// 뒤에 더한 묶음 이름인가 — '부드러운 경계'에서 예전처럼 애매한 표현으로 다룬다
+const bulTermAdded = (key) => { const k = termNorm(key); return k in BUL_LISTS || k in BUL_COMBOS; };
 
 // ── 통보문 지역 파싱 ──
 // 도 이름을 '먼저' 떼어 방향과 안 섞는다. (예전엔 '전북서부'가 정규식 '북서부'에 걸려 '전'으로 잘렸다.)
@@ -235,7 +259,7 @@ function bulToken(raw) {
   // '(남해안 제외)'·'남해안제외' — 제외 문구는 따로 뗀다. 방향으로 읽으면 '남'을 잡아 제외할 쪽만 칠한다.
   let exclude = '';
   const exM = t.match(/\(([^()]*)제외\)/);
-  if (exM) { exclude = exM[1]; t = t.replace(exM[0], ''); if (!t) return null; }
+  if (exM) { exclude = exM[1].replace(/제외/g, ''); t = t.replace(exM[0], ''); if (!t) return null; }   // 여러 곳이면 '서해안+남동부'(bulTokens가 +로 잇는다)
   const withEx = (tk) => (exclude ? Object.assign(tk, { exclude }) : tk);
   if (BUL_ISLAND[t]) return { island: BUL_ISLAND[t] };
   if (BUL_ALIAS[t]) return withEx({ province: BUL_ALIAS[t], dir: '' });
@@ -247,19 +271,50 @@ function bulToken(raw) {
   return { province: null, dir: t };   // 도 없이 방향만(앞 도에 붙는다) 또는 미지
 }
 
+// 광역시까지 묶어 부르는 이름 — '전남광주중부내륙'(2026-11-25 행정구역이 합쳐진 뒤 통보문 표기)·'충남권북부'. 도 + 그 표현에 드는 광역시로 푼다.
+const BUL_JOINT = [
+  ['전남광주', '전남', { 광주: /^$|^(북부|서부|북서부|내륙|중부내륙)$/ }],
+  ['전남권', '전남', { 광주: /^$|^(북부|서부|북서부|내륙|중부내륙)$/ }],
+  ['충남권', '충남', { 대전: /^$|^(남부|내륙|남부내륙|중부내륙)$/, 세종: /^$|^(북부|내륙|북부내륙|중부내륙)$/ }],
+  ['경북권', '경북', { 대구: /^$|^(남부|내륙|남부내륙|중남부내륙)$/ }],
+  ['경남권', '경남', { 부산: /^$|^(동부|해안|남해안)$/, 울산: /^$|^(동부|해안|동해안|동부내륙)$/ }],
+];
+const BUL_BARE_DIR = /^(?:북서|북동|남서|남동|동|서|남|북|중)$/;
 // 지역 문자열 -> 토큰들. 도 없는 방향(예: '경북중.북부'의 '북부')은 바로 앞 도에 이어붙인다.
 // ctxProv: 앞에 도가 없을 때 붙일 도(예: '많은 곳 산지'는 그 줄의 도).
 function bulTokens(regionStr, ctxProv) {
-  const raws = String(regionStr).split(/[.,·]/).map((r) => r.trim()).filter(Boolean);
-  const tokens = []; let cur = ctxProv || null;
-  for (const r of raws) {
-    const tk = bulToken(r); if (!tk) continue;
-    if (tk.island) { tokens.push(tk); continue; }
-    if (tk.province) { cur = tk.province; tokens.push(tk.exclude ? { province: tk.province, dir: tk.dir, exclude: tk.exclude } : { province: tk.province, dir: tk.dir }); }
-    else if (cur) tokens.push({ province: cur, dir: tk.dir });
+  // '(서해안, 남동부 제외)'·'(서해안과 남부내륙 제외)' — 괄호 안 구분은 지역 구분이 아니다. +로 이어 한 토큰으로 둔다.
+  const text = String(regionStr).replace(/\(([^()]*제외[^()]*)\)/g, (all, inner) => `(${inner.replace(/\s*[.,·]\s*|(?:과|와)\s+|\s+및\s+/g, '+')})`);
+  const raws = text.split(/[.,·]/).map((r) => r.trim()).filter(Boolean);
+  const tokens = []; let cur = ctxProv || null, joint = null;
+  const push = (province, tk) => tokens.push(tk.exclude ? { province, dir: tk.dir, exclude: tk.exclude } : { province, dir: tk.dir });
+  const pushAll = (tk) => {   // 도 + (묶음 이름이면) 그 표현에 드는 광역시
+    push(cur, tk);
+    if (!joint) return;
+    const dir = termNorm(tk.dir || ''), ex = (tk.exclude || '').split('+').filter(Boolean);
+    for (const [city, re] of Object.entries(joint)) if (re.test(dir) && !ex.some((x) => x === city || re.test(x))) tokens.push({ province: city, dir: '' });
+  };
+  raws.forEach((raw, i) => {
+    const r = raw.replace(/\s/g, ''), jt = BUL_JOINT.find((j) => r.startsWith(j[0]));
+    const tk = bulToken(jt ? jt[1] + r.slice(jt[0].length) : raw); if (!tk) return;
+    if (tk.island) { tokens.push(tk); return; }
+    if (tk.province) { cur = tk.province; joint = jt ? jt[2] : null; }
+    // '충북중.남부'의 '중' — 뒤 조각의 끝말('부')을 빌려 '중부'로. 그냥 두면 정확한 표에서 못 찾아 어림잡는다(청주가 비었다).
+    if (BUL_BARE_DIR.test(tk.dir || '')) {
+      const tail = raws.slice(i + 1).map((x) => x.replace(/\s|\(.*$/g, '')).find((x) => !BUL_BARE_DIR.test(x));
+      const m = tail && !BUL_PROVS.some((p) => tail.startsWith(p)) && tail.match(/^(?:북서|북동|남서|남동|동|서|남|북|중)(부.*|내륙|해안)$/);
+      if (m) tk.dir += m[1];
+    }
+    if (cur) pushAll(tk);
     else tokens.push({ province: null, dir: tk.dir });   // 도 접두 없는 권역 표현(전라권서부 등) — applyBulletin에서 기준표로 해석
-  }
+  });
   return tokens;
+}
+// 토큰들이 가리키는 시군 이름(기준표로 다 풀릴 때만, 하나라도 모르면 null)
+function bulNames(tokens) {
+  const out = new Set();
+  for (const tk of tokens) { const n = tk.island || tk.exclude || !tk.dir ? null : termSiguns((tk.province || '') + tk.dir); if (!n) return null; n.forEach((x) => out.add(x)); }
+  return out.size ? out : null;
 }
 
 // 줄 안의 날짜 꼬리표 지우기 — 칠하는 데는 필요 없고, 남겨 두면 지역 이름으로 잘못 읽힌다(통보문 원문 2025-11~2026-09 실측).
@@ -304,7 +359,12 @@ function parseBulletin(txt) {
       // 지역은 '많은 곳' 뒤·앞에 오거나 아예 없다. 지역 칸엔 숫자를 안 받는다
       // (받으면 '많은 곳 150mm'의 '1'을 지역으로 먹고 값이 '50'으로 잘린다).
       const many = valStr.match(/([가-힣.·,\s]*?)\s*많은\s*곳\s*([가-힣A-Za-z.·,\s]*?)\s*(?<![\d.])(\d+(?:\.\d+)?)\s*(?:mm|㎜|밀리|미리|cm|㎝)?\s*이상/);
-      if (many) valStr = valStr.slice(0, many.index) + ' ' + valStr.slice(many.index + many[0].length);   // 본 구간 값에서 그 문구 제거(150 안 섞이게)
+      const more = [];   // '(많은 곳 전라서해안 30cm 이상, 전북남부내륙 20cm 이상)'의 둘째부터 — 안 빼면 20이 본 구간에 섞여 '5~15'가 '5~20'이 된다
+      if (many) {
+        let rest = valStr.slice(many.index + many[0].length), m2;
+        while ((m2 = rest.match(/^\s*[,·]\s*([가-힣A-Za-z.·,\s]*?)\s*(\d+(?:\.\d+)?)\s*(?:mm|㎜|밀리|미리|cm|㎝)?\s*이상/))) { more.push([m2[1], m2[2]]); rest = rest.slice(m2[0].length); }
+        valStr = valStr.slice(0, many.index) + ' ' + rest;   // 본 구간 값에서 그 문구 제거(150 안 섞이게)
+      }
       const nums = (valStr.match(/-?\d+(?:\.\d+)?/g) || []).map(Number).filter((n) => n >= 0);
       const tokens = bulTokens(regionStr);
       let baseG = null;
@@ -314,7 +374,6 @@ function parseBulletin(txt) {
       }
       // 많은 곳 → 별도 그룹. 본 구간보다 뒤에 push 해서(우선순위 높게), max 를 크게 줘서 램프에서 가장 진한 색.
       if (many) {
-        const mnum = Number(many[3]);
         const provs = [...new Set(tokens.map((tk) => tk.province).filter(Boolean))];
         const ctx = provs.length === 1 ? provs[0] : null;   // 도 없는 '산지' 등은 이 줄의 도에 붙인다
         const clean = (s) => String(s || '').replace(/^[\s(.,·]+|[\s).,·]+$/g, '').trim();
@@ -324,14 +383,21 @@ function parseBulletin(txt) {
           || (!tk.province && tk.dir && termSiguns(tk.dir));
         // 지역은 '많은 곳' 뒤 → 앞 순. 둘 다 없으면 어디인지 몰라 덧칠하지 않는다
         // (그 줄 지역 전체를 덧칠하면 본 구간 색·라벨이 통째로 덮여 '전역 150 이상'처럼 보인다).
-        let mreg = '', mtok = [];
-        for (const cand of [clean(many[2]), clean(many[1])]) {
-          if (!cand) continue;
-          const tk = bulTokens(cand, ctx);
-          if (tk.length && tk.every(known)) { mreg = cand; mtok = tk; break; }
+        const spots = [[[many[2], many[1]], many[3]], ...more.map(([r, n]) => [[r], n])].map(([cands, n]) => {
+          for (const cand of cands.map(clean)) {
+            if (!cand) continue;
+            const tk = bulTokens(cand, ctx);
+            if (tk.length && tk.every(known)) return { reg: cand, tk, n };
+          }
+          return { reg: '', tk: [], n };
+        }).filter((s) => Number(s.n) > 0);
+        // 많은 곳을 다 합치면 본 구간 전체인 경우('전북서해안.남부내륙, 전남서해안: 5~15(많은 곳 전라서해안 30, 전북남부내륙 20)')도 덧칠하지 않는다 — 같은 까닭
+        const base = bulNames(tokens), over = new Set(spots.flatMap((s) => [...(bulNames(s.tk) || [])]));
+        const whole = !!(base && [...base].every((n) => over.has(n)));
+        for (const s of spots) {
+          if (s.tk.length && !whole) groups.push({ tokens: s.tk, max: Number(s.n) + 0.5, labelTxt: `${s.n}⬆`, regionText: `${s.reg} ${s.n}⬆`, many: true, unit });
+          else if (baseG) baseG.regionText += ` (많은 곳 ${s.reg ? s.reg + ' ' : ''}${s.n}⬆)`;   // 덧칠은 안 하지만 색 목록엔 적어 둔다
         }
-        if (mtok.length && mnum > 0) groups.push({ tokens: mtok, max: mnum + 0.5, labelTxt: `${many[3]}⬆`, regionText: `${mreg} ${many[3]}⬆`, many: true, unit });
-        else if (baseG && mnum > 0) baseG.regionText += ` (많은 곳 ${many[3]}⬆)`;   // 자리를 몰라 덧칠은 안 하지만 색 목록엔 적어 둔다
       }
     }
   }
@@ -510,6 +576,19 @@ function applyBulletin(txt) {
   // 시군 지도에서만, '동/서/남해안' → 알려진 해안 시군 이름들 (시도 지도는 도 전체라 해당 없음)
   const coastNamesOf = (prov, raw) => { const m = (raw || '').match(/([동서남])해안/); return (m && st !== 'sido') ? COAST_ZONES[`${prov}|${m[1]}해안`] : null; };
   const provCoastSet = (prov) => new Set(Object.keys(COAST_ZONES).filter((k) => k.startsWith(prov + '|')).flatMap((k) => COAST_ZONES[k]));
+  // 권역(도 접두 없는) 표현 — 기준표대로 해당 권역의 시군을 정확히 칠한다. (전라권서부·충청권북부 등)
+  // 도보다 넓은 말이라 먼저 칠하고 도 표현이 그 위에 온다. '많은 곳'(전라서해안 등)만 도 뒤에(12-25 — 늘 뒤라서 '전남권 200 이상'이 '전라권 50~150'에 덮였다).
+  // '고성·광주'처럼 도가 겹치는 이름 오염을 막으려 권역에 속한 도로만 범위를 좁힌다.
+  const REGION_PROVS = { 수도권: ['서울', '인천', '경기'], 충청권: ['대전', '세종', '충북', '충남'], 전라권: ['광주', '전북', '전남'], 경상권: ['대구', '부산', '울산', '경북', '경남'] };
+  const paintRegions = (many) => {
+    for (const rs of regionSpecs) {
+      if (!!groups[rs.gi].many !== many) continue;
+      const pre = Object.keys(REGION_PROVS).find((p) => (rs.raw || '').startsWith(p.slice(0, 2)));   // '전라권서부'도 '전라서해안'도
+      const provs = pre ? REGION_PROVS[pre] : Object.keys(zonesByProv);
+      for (const p of provs) for (const id of (zonesByProv[p] || [])) if (rs.names.has(zoneBase(id.split('/')[1] || ''))) put(id, rs.col, rs.gi, false);
+    }
+  };
+  paintRegions(false);
   for (const [prov, specs] of Object.entries(provSpecs)) {
     const provAll = zonesByProv[prov] || [];
     if (!provAll.length) continue;
@@ -518,13 +597,17 @@ function applyBulletin(txt) {
     const exZones = (s) => {
       if (!s.exclude || st === 'sido') return null;
       if (s._ex) return s._ex;
-      const X = termNorm(s.exclude), set = new Set();
-      let names = termSiguns(prov + X);
-      if (!names) { const m = termMap(); const ks = Object.keys(m).filter((k) => k.startsWith(prov) && k.endsWith(X)); if (ks.length) names = ks.flatMap((k) => m[k]); }
-      const coast = COAST_ZONES[`${prov}|${X}`];
-      if (names && names.length) { const ns = new Set(names); for (const id of provAll) if (ns.has(zoneBase(id.split('/')[1] || ''))) set.add(id); }
-      else if (coast) { for (const id of provAll) if (coast.includes(id.split('/')[1])) set.add(id); }
-      else if (bulDir(X)) { for (const [, zids] of bulAssignDir(provAll, [{ dir: bulDir(X), raw: X }], 0.5)) zids.forEach((id) => set.add(id)); }
+      const set = new Set();
+      for (const part of termNorm(s.exclude).split('+')) {   // '(서해안, 남동부 제외)' = '서해안+남동부'
+        const X = part.startsWith(prov) ? part.slice(prov.length) : part;   // '(경북서부내륙 제외)'처럼 도까지 적은 것도
+        if (!X || (prov === '강원' && X.includes('산지'))) continue;   // 강원 산지는 산(▲)으로 따로 보인다 — 빼면 강릉·평창·홍천이 통째로 빈다
+        let names = termSiguns(prov + X);
+        if (!names) { const m = termMap(); const ks = Object.keys(m).filter((k) => k.startsWith(prov) && k.endsWith(X)); if (ks.length) names = ks.flatMap((k) => m[k]); }
+        const coast = COAST_ZONES[`${prov}|${X}`];
+        if (names && names.length) { const ns = new Set(names); for (const id of provAll) if (ns.has(zoneBase(id.split('/')[1] || ''))) set.add(id); }
+        else if (coast) { for (const id of provAll) if (coast.includes(id.split('/')[1])) set.add(id); }
+        else if (bulDir(X)) { for (const [, zids] of bulAssignDir(provAll, [{ dir: bulDir(X), raw: X }], 0.5)) zids.forEach((id) => set.add(id)); }
+      }
       return (s._ex = set);
     };
     const excluded = (s, id) => { const ex = exZones(s); return !!(ex && ex.has(id)); };
@@ -534,6 +617,7 @@ function applyBulletin(txt) {
     //    좌표 추측(방향 배정)보다 우선. 매핑된 스펙·칠한 존은 아래 방향 배정에서 제외(폴백이 덮어쓰지 않게).
     const jsonDone = new Set(), jsonZones = new Set();
     if (st === 'sgg') {
+      const exact = [];
       for (const s of specs) {
         // 방향 없는 순수 도이름(예: '인천','대전')은 정밀표(인천→['인천'])에 걸리면 안 된다.
         // 걸리면 인천 본토만 칠하고 강화·옹진을 빼먹은 채 '처리 완료'가 돼 도 전체 폴백까지 막힌다 → 도 전체로 맡긴다.
@@ -541,10 +625,12 @@ function applyBulletin(txt) {
         const names = termSiguns(prov + (s.raw || ''));
         if (!names || !names.length) continue;
         const nameSet = new Set(names);
-        let painted = false;
-        for (const id of provAll) if (nameSet.has(zoneBase(id.split('/')[1] || ''))) { put(id, s.col, s.gi, false); jsonZones.add(id); painted = true; }
-        if (painted) jsonDone.add(s);
+        const ids = provAll.filter((id) => nameSet.has(zoneBase(id.split('/')[1] || '')) && !excluded(s, id));
+        if (ids.length) { exact.push({ s, ids }); jsonDone.add(s); }
       }
+      // 겹치면 좁은 표현이 이긴다('전남남동부 1cm' 안의 '전남서부남해안 3~8cm'). '많은 곳'은 늘 맨 위.
+      exact.sort((a, b) => (a.s.many - b.s.many) || (b.ids.length - a.ids.length) || (a.s.max - b.s.max));
+      for (const { s, ids } of exact) for (const id of ids) { put(id, s.col, s.gi, bulTermAdded(prov + s.raw) && isVague(s.raw)); jsonZones.add(id); }
     }
     const all = provAll.filter((id) => !jsonZones.has(id));   // JSON으로 확정된 존은 방향 배정에서 뺀다
     if (!all.length && !specs.some((s) => !jsonDone.has(s))) continue;   // 남은 게 없으면 다음 도로
@@ -595,14 +681,7 @@ function applyBulletin(txt) {
       // 그 외(도를 못 쪼개는 '산지' 등)는 자리를 못 정하니 덧칠 안 함 → 기본색 유지 (도 전체가 진한색으로 덮이는 것 방지)
     }
   }
-  // 권역(도 접두 없는) 표현 — 기준표대로 해당 권역의 시군을 정확히 칠한다. (전라권서부·충청권북부 등)
-  // '고성·광주'처럼 도가 겹치는 이름 오염을 막으려 권역에 속한 도로만 범위를 좁힌다.
-  const REGION_PROVS = { 수도권: ['서울', '인천', '경기'], 충청권: ['대전', '세종', '충북', '충남'], 전라권: ['광주', '전북', '전남'], 경상권: ['대구', '부산', '울산', '경북', '경남'] };
-  for (const rs of regionSpecs) {
-    const pre = Object.keys(REGION_PROVS).find((p) => (rs.raw || '').startsWith(p));
-    const provs = pre ? REGION_PROVS[pre] : Object.keys(zonesByProv);
-    for (const p of provs) for (const id of (zonesByProv[p] || [])) if (rs.names.has(zoneBase(id.split('/')[1] || ''))) put(id, rs.col, rs.gi, false);
-  }
+  paintRegions(true);
   // 섬(서해5도->옹진, 울릉도.독도->울릉군). 도 뒤에 처리해 더 구체적인 섬 색이 이긴다.
   for (const isp of islandSpecs) {
     for (const id of zoneEls.keys()) if (st !== 'sido' && (id.split('/')[1] || '').startsWith(isp.island)) put(id, isp.col, isp.gi, false);

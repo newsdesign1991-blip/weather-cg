@@ -168,6 +168,12 @@ function mcp(exe) {
   await c.call('undo', { steps: 2 }); await c.call('set_scene', { map: 'sgg' }); await c.call('paint_regions', { items: [{ regions: ['강원', '전남', '제주'], color: '파랑' }, { regions: ['경기 수원', '부산', '포항', '한라산'], color: '노랑' }] });
   r = await c.call('label_regions'); await look('sgg'); ok('전국 — 시도 전체는 하나, 시군은 이름', !r.err && ['강원', '전남', '부산'].every((n) => r.j.added.some((x) => x.text === n)) && !(await clash()).length, [r.text, await clash()]); await c.call('undo', { steps: 2 });
 
+  // 통보문 색칠 — 언급한 곳에 구멍이 없다(12-25). 화면에서 바로 부른다(인터넷 없이)
+  { const T = "* 예상 적설(25~26일)\\n- (충청권) 충남서해안: 3~8cm(많은 곳 충남남부서해안 10cm 이상)/ 세종.충남북부내륙: 1~5cm/ 대전.충남남부내륙, 충북중.남부: 1~3cm\\n- (전라권) 전북서해안.남부내륙, 전남광주서해안: 5~15cm(많은 곳 전라서해안 30cm 이상, 전북남부내륙 20cm 이상)/ 전남광주중부내륙.서부남해안: 3~8cm(많은 곳 10cm 이상)/ (25일) 전북북부내륙, 전남광주동부내륙: 1~5cm/ (25일) 전남광주남동부: 1cm 안팎";
+    const b = await ev(`(() => { applyBulletin("${T}"); const F = fills(), lab = (n) => { const s = bulSpecs.find((x) => x.col.toUpperCase() === (F[n] || '').toUpperCase()); return s && s.labelTxt; };
+      const o = { blank: curZones().filter((z) => /충남|충북|대전|세종|전남|전북/.test(z.sido) || z.id === '광주/광주').filter((z) => !F[z.id]).map((z) => z.zone).sort().join(), vals: ['광주/광주', '충남/당진시', '충남/공주시', '충북/청주시', '전북/정읍시', '전남/완도군', '전남/여수시', '전남/곡성군'].map(lab).join() }; return o; })()`);
+    await look('bulletin-holes'); ok('통보문 색칠 — 빈 곳은 언급 없는 충북 북부뿐, 값도 제자리', b.blank === '단양군,음성군,제천시,충주시' && b.vals === '3~8cm,3~8cm,1~3cm,1~3cm,5~15cm,3~8cm,1cm,1~5cm', b); await c.call('undo'); }
+
   const many = await Promise.all([c.call('get_status'), c.call('find_regions', {}), c.call('nope'), c.call('get_status')]);
   ok('한꺼번에 불러도 차례로', many[0].j && many[1].j && many[2].err && many[3].j, many.map((x) => x.text.slice(0, 60)));
 
