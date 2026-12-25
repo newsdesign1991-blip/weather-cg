@@ -247,6 +247,7 @@ test('지명 기본 = 부지명(작은 흰 글씨) — 자리는 점 아래, 경
   const box = (x0, y0, x1, y1) => ({ x0, y0, x1, y1 }), below = box(492, 506, 508, 530), above = box(492, 470, 508, 494);
   assert.equal(at([], []), '0,16'); assert.equal(at([], [[500, 500, 3000]]), '0,16', '자기 점은 안 가린다'); assert.equal(at([], [[505, 515, 1000]]), '0,-16'); assert.equal(at([below, above], []), '29,0');
   assert.equal(at([below, above, box(510, 490, 560, 510)], []), '-29,0'); assert.equal(api.llmSubSpot({ ...s, y: 1070 }, [], []).oy, -16, '화면 밖으로 안 나간다');
+  { const c = api.llmSubSpot(s, [box(478, 472, 522, 528)], []); assert.ok(c.r.x0 >= 522 || c.r.x1 <= 478 || c.r.y0 >= 528 || c.r.y1 <= 472, '점이 태풍 아이콘 밑이면 아이콘 밖으로'); }
   const style = new Function(html.match(/function typhoonPlaceStyle\(pl, sub\) \{[\s\S]*?\n\}/)[0] + '; return typhoonPlaceStyle;')();
   const p = { name: '도쿄', ox: 80, oy: -40, color: '#ff0000' }; style(p, true); assert.deepEqual({ ...p }, { name: '도쿄', ox: 0, oy: 16, color: '#FFFFFF', sub: 1 });
   style(p, false); assert.deepEqual({ ...p }, { name: '도쿄', color: '#009afa' });

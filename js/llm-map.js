@@ -168,11 +168,12 @@ function llmTypPlaces(move) {
   }
   return { items, refs, walls, dots, subs };
 }
-// 부지명 글씨 자리(순수 함수) — 점 아래가 원칙, 경로·다른 글자를 덮으면 위·오른쪽·왼쪽 중 가장 덜 덮는 곳. → { ox, oy, r(차지한 네모) }
+// 부지명 글씨 자리(순수 함수) — 점 아래가 원칙, 경로·아이콘·다른 글자를 덮으면 위·오른쪽·왼쪽·대각선, 그래도 덮으면 조금 더 떨어진 곳(점이 태풍 아이콘 밑일 때). → { ox, oy, r(차지한 네모) }
 function llmSubSpot(s, walls, busy) {
-  const at = ([ox, oy]) => ({ ox, oy, r: { x0: s.x + ox - s.w / 2, x1: s.x + ox + s.w / 2, y0: s.y + oy - s.h / 2, y1: s.y + oy + s.h / 2 } }), side = Math.round(s.w / 2 + 9);
-  const cost = ({ r }) => walls.reduce((n, b) => n + (r.x0 < b.x1 && b.x0 < r.x1 && r.y0 < b.y1 && b.y0 < r.y1 ? 20000 : 0), 0) + busy.reduce((n, [x, y, w]) => n + (x > r.x0 - 3 && x < r.x1 + 3 && y > r.y0 - 1 && y < r.y1 + 1 ? w : 0), 0) + (r.x0 < 4 || r.x1 > 1916 || r.y0 < 4 || r.y1 > 1076 ? 50000 : 0);
-  return [[0, 16], [0, -16], [side, 0], [-side, 0]].map(at).map((c) => ({ c, n: cost(c) })).reduce((a, b) => (b.n < a.n ? b : a)).c;
+  const at = ([ox, oy, far = 0]) => ({ ox, oy, far, r: { x0: s.x + ox - s.w / 2, x1: s.x + ox + s.w / 2, y0: s.y + oy - s.h / 2, y1: s.y + oy + s.h / 2 } }), side = Math.round(s.w / 2 + 9);
+  const cost = ({ r, far }) => far + walls.reduce((n, b) => n + (r.x0 < b.x1 && b.x0 < r.x1 && r.y0 < b.y1 && b.y0 < r.y1 ? 20000 : 0), 0) + busy.reduce((n, [x, y, w]) => n + (x > r.x0 - 3 && x < r.x1 + 3 && y > r.y0 - 1 && y < r.y1 + 1 ? w : 0), 0) + (r.x0 < 4 || r.x1 > 1916 || r.y0 < 4 || r.y1 > 1076 ? 50000 : 0);
+  const spots = [0, 10, 20, 30].flatMap((g) => [[0, 16 + g, g * 20], [0, -16 - g, g * 20], [side + g, 0, g * 20], [-side - g, 0, g * 20], ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [a * (side + g), b * (12 + g), 30 + g * 20])]);
+  return spots.map(at).map((c) => ({ c, n: cost(c) })).reduce((a, b) => (b.n < a.n ? b : a)).c;
 }
 // 촘촘한 지점은 아이콘을 솎는다(지난 태풍은 3시간마다라 겹쳐 뭉친다) — 라벨 단 지점은 남기고, 나머지는 화면에서 42 넘게 떨어진 것만
 function llmTypThin() {
@@ -204,7 +205,8 @@ function llmTypPlace(only) {
       for (const l of c.labels || []) { const p = map[l.idx] != null && sp.find((q) => q.idx === map[l.idx]); if (!l.off && p && l._w) { items.push({ pts: [[p.x, p.y, 1]], w: l._w, h: l._h, leader: true, side: true }); refs.push((q) => { l.x = q.x; l.y = q.y; }); } }
     }
   }
-  for (const s of P.subs) { const c = llmSubSpot(s, hard, busy); s.pl.ox = c.ox; s.pl.oy = c.oy; hard.push(c.r); }   // 부지명 먼저 — 큰 이름표·날짜 라벨이 비켜 간다
+  const icons = P.subs.length ? [...svg.querySelectorAll('#L_typhoon title')].map((t) => zoneRectRoot(t.parentNode)).filter((r) => r.x1 > r.x0) : [];   // 태풍 아이콘(이름 붙은 것 = 태풍 하나 지도의 큰 아이콘)
+  for (const s of P.subs) { const c = llmSubSpot(s, hard.concat(icons), busy); s.pl.ox = c.ox; s.pl.oy = c.oy; hard.push(c.r); }   // 부지명 먼저 — 큰 이름표·날짜 라벨이 비켜 간다
   if (items.length) labelPlace(items, hard, busy.length ? busy : [[-99, -99, 1]], 1920, 1080).forEach((p, i) => refs[i](p));
 }
 // 표시 기간 켜기(빈 값이면 전체로)
