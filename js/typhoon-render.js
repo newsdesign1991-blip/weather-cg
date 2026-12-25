@@ -222,7 +222,7 @@ function drawCompareLabels(LB) {
 function drawTyphoonTrack(L, pts) {
   const T = S.typhoon;
   const cmpMode = isTyphoonCompare();   // 비교 지도: 굵은 메인·반경·라벨 숨기고 비교 예보선만 대등하게
-  if (!pts || pts.length === 0) { if (cmpMode) { drawCompareTracks(L); const LB0 = $('#L_typhoonLabels'); if (LB0) { LB0.textContent = ''; drawCompareLabels(LB0); } } return; }
+  if (!pts || pts.length === 0) { if (cmpMode) { drawCompareTracks(L); const LB0 = $('#L_typhoonLabels'); if (LB0) { LB0.textContent = ''; drawCompareLabels(LB0); } drawTyphoonPlaces(L, LB0); } return; }
   const nowIdx = typhoonNowIdx(pts);
   const lineMode = !cmpMode && T && T.trackMode === 'line';
   let sp = typhoonScreenPts(pts);
@@ -323,7 +323,7 @@ function drawTyphoonTrack(L, pts) {
   // 라벨(박스+지시선) — 기울지 않는 오버레이(#L_typhoonLabels)에 '세워서' 그린다(3D 회전해도 빌보드).
   // 지시선은 카메라로 투영한 지점(prx,pry)에서 박스로. 드래그·선택·편집기 전부 노말과 공유.
   const LB = $('#L_typhoonLabels'); if (LB) LB.textContent = '';
-  if (cmpMode) { drawCompareLabels(LB); return; }   // 비교 모드: 지점별 라벨 대신 선마다 기관 이름표만
+  if (cmpMode) { drawCompareLabels(LB); drawTyphoonPlaces(L, LB); return; }   // 비교 모드: 지점별 라벨 대신 선마다 기관 이름표 + 지명(12-25)
   if (lineMode) { drawTyphoonPlaces(L, LB); return; }   // 경로 시각 라벨은 숨기고 지명만 유지
   const idxXY = {}; for (const p of sp) if (!p.head) idxXY[p.idx] = p;
   if (LB) for (const b of labelList()) {
@@ -367,7 +367,7 @@ function geocodePlace(q) {
   for (const key of Object.keys(G)) if (key.indexOf(q) === 0 || q.indexOf(key) === 0) { const r = G[key].slice(); r.approx = 1; return r; }
   return null;
 }
-// 태풍 지도 지명표시: 각 지명에 원(#L_typhoon, 경위도 고정) + 이름표(#L_typhoonLabels, 같은 색) + 지시선.
+// 태풍 지도(하나·비교 모두) 지명표시: 각 지명에 원(#L_typhoon, 경위도 고정) + 이름표(#L_typhoonLabels, 같은 색) + 지시선.
 function drawTyphoonPlaces(L, LB) {
   const places = (S.typhoon && S.typhoon.places) || [];
   if (!places.length) return;

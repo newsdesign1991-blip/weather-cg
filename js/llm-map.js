@@ -188,7 +188,7 @@ function llmTypPlace(only) {
       items.push({ pts: [[p.x, p.y, 1]], w: r.x1 - r.x0, h: r.y1 - r.y0, leader: true, side: true }); refs.push((q) => { b.x = q.x; b.y = q.y; });
     }
   } else {
-    const names = [...svg.querySelectorAll('#L_typhoonLabels > g > text')];
+    const names = [...svg.querySelectorAll('#L_typhoonLabels > g:not([data-place-label]) > text')];
     for (const c of S.typhoon.compare) {
       if (!c.show) continue;
       const sp = compareScreenPts(compareVisiblePoints(c), null), map = compareVisibleIdxMap(c), end = sp[sp.length - 1]; busy.push(...llmPathPts(sp));
@@ -220,7 +220,7 @@ function llmTypDone(o) {
   if (o.fit) setTyphoonDefaultView(llmTypShown());
   llmTypThin(); renderAll();
   if (o.place) { llmTypPlace(o.only); renderAll(); }
-  buildTyphoonPanel(); if (isTyphoonCompare()) buildCompareSection(); else buildTyphoonPlacesPanel();
+  buildTyphoonPanel(); if (isTyphoonCompare()) buildCompareSection(); buildTyphoonPlacesPanel();
   refreshPanel(); renderSel();
 }
 const llmNeedTyphoon = () => { llmNeedScene(); if (!isTyphoon()) throw new Error('태풍 지도가 아니에요. load_typhoon 으로 먼저 태풍을 불러오세요.'); };

@@ -188,7 +188,8 @@ function secModeHidden(s) {
     case 'life': case 'dust': case 'dustFcst': return S.style !== s;   // 데이터 지도 섹션 = 그 지도에서만
     case 'legend': return !((isWarn || isTy || !!curStyle().data) && !isTyCmp);   // 범례 탭: 특보용·단일 태풍·데이터 지도(칠한 단계). 비교 지도에선 숨김(각 태풍 탭 안에 범례 토글)
     case 'label': return isTyCmp;                             // 기본 수치라벨 탭: 비교 지도에선 숨김(각 태풍 탭 안에 수치라벨)
-    case 'typhoon': case 'typhoonPlaces': return !(isTy && !isTyCmp);   // 단일 태풍 메뉴·지명표시는 단일 태풍 지도에서만
+    case 'typhoon': return !(isTy && !isTyCmp);               // 단일 태풍 메뉴는 단일 태풍 지도에서만
+    case 'typhoonPlaces': return !isTy;                       // 지명표시는 태풍 지도 둘 다(비교 지도는 12-25부터)
     case 'typhoonCompare': return !isTyCmp;
     case 'mtn': return isTy;                                  // 태풍 지도에선 산 표시 메뉴 숨김
     case 'sea': return !(MAP.styles[S.style] && MAP.styles[S.style].sea);
@@ -216,7 +217,7 @@ function updateAutoPaintSecs() {
   swap('.sec[data-sec="label"]', '.korLabel', '.tyLabel');
   swap('.sec[data-sec="legend"]', '.lgWarnOnly', '.lgTyOnly');   // 범례: 특보용 목록 ↔ 태풍 강도/반경 선택 목록
   if (isTy) { buildTyphoonPanel(); buildTyphoonLegendList(); }
-  if (isTy && !isTyCmp) buildTyphoonPlacesPanel();   // 지명표시 목록/입력 배선
+  if (isTy) buildTyphoonPlacesPanel();   // 지명표시 목록/입력 배선
   if (isTyCmp) buildCompareSection();
   syncMapUnit();   // 아트보드 '지금 구분' 배지·사이드바 구분 줄
   if (typeof syncDataPanels === 'function') syncDataPanels();   // 데이터 섹션(생활기상·미세먼지)·범례 이름을 지금 지도·자료에 맞춤(js/data-load.js)

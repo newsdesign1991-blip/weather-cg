@@ -105,7 +105,7 @@ function tlLayerPlan(opt) {
       if (zoom && ty) cam.diff.push('AE에선 확대한 만큼 지도 그림(PNG)이 흐려지고 태풍 아이콘·선 굵기·지명표시도 같이 커집니다(화면은 크기 그대로)');
       else if (zoom) cam.diff.push('AE에선 확대한 만큼 지도 그림(PNG)이 흐려집니다(화면은 다시 그려 선명)');
       if (zoom && !ty) { try { if (MAP.styles[S.style] && MAP.styles[S.style].sea) cam.diff.push('AE에선 해상 구역 경계선도 확대한 만큼 굵어집니다(화면은 굵기 그대로)'); } catch (e) {} }
-      if (turn && ty && !cmpMap && ((S.typhoon && S.typhoon.places) || []).some((p) => !p.off)) cam.diff.push('AE에선 지명표시 이름표가 지도와 함께 돕니다(화면은 세워 둠)');
+      if (turn && ty && ((S.typhoon && S.typhoon.places) || []).some((p) => !p.off)) cam.diff.push('AE에선 지명표시 이름표가 지도와 함께 돕니다(화면은 세워 둠)');
       // 옮기지 않은 비교 이름표(마지막 지점을 따라감)도 새 헬퍼는 그 지점 널의 toComp로 따라간다(nameLabel.follow) — 차이 아님
       // AE는 키들이 보는 영역만큼 크게 구워 보낸다(블리드, 각 변 프레임 1배까지) — 그보다 멀리 축소·이동하면 가장자리가 빈다
       try { if (typeof aeBleedBox === 'function') { const b = aeBleedBox(stateForSave().map, ks); if (b && b.clipped) cam.diff.push('AE에선 아주 크게 축소·이동한 키에서 지도 가장자리(프레임 3배 밖)가 비어 보입니다'); } } catch (e) {}
@@ -164,8 +164,8 @@ function tlLayerPlan(opt) {
       }
       typ.children = kids;
       if (tt) { const a = Math.min(...kids.filter((k) => k.span).map((k) => k.span[0])), b = Math.max(...kids.filter((k) => k.span).map((k) => k.span[1])); typ.span = [a, b]; }
-      if ((S.typhoon && S.typhoon.places || []).length) stat('place', '지명표시', 'pin');
     }
+    if ((S.typhoon && S.typhoon.places || []).length) stat('place', '지명표시', 'pin');   // 태풍 하나·비교 모두
   } else {
     // 일반 지도 — AE 쌓는 순서의 역: VF 제목바 · VF 진입 · 라벨(앞→뒤) · 산(앞→뒤) · 산(바탕) · 경계선 · 브러쉬 · 칠(어두운→밝은) · 배경
     const vf = S.res === '1920x1080-vf';

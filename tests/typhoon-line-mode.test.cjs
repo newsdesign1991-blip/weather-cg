@@ -39,6 +39,21 @@ test('라인 모드는 선두 아이콘 하나와 조절 가능한 굵기의 실
   assert.match(html, /if \(lineMode\) \{ drawTyphoonPlaces\(L, LB\); return; \}/);
 });
 
+test('지명표시는 태풍 비교 지도에서도 — 화면·사이드바·AE 배경·타임라인(12-25)', () => {
+  const fn = html.match(/function drawTyphoonTrack\(L, pts\) \{[\s\S]*?\n\}/)[0];
+  const calls = []; let pts = [];
+  const run = () => { calls.length = 0; new Function('S', 'isTyphoonCompare', '$', 'drawCompareTracks', 'drawCompareLabels', 'drawTyphoonPlaces', fn + '\ndrawTyphoonTrack("L", ' + JSON.stringify(pts) + ');')({ typhoon: {} }, () => true, () => ({}), () => calls.push('line'), () => calls.push('name'), (l, lb) => calls.push('place ' + l + ' ' + !!lb)); };
+  run(); assert.deepEqual(calls, ['line', 'name', 'place L true'], '기준 태풍 지점이 없어도');
+  assert.match(fn, /if \(cmpMode\) \{ drawCompareLabels\(LB\); drawTyphoonPlaces\(L, LB\); return; \}/);
+  const hid = (ty, cmp) => new Function('S', 'isTyphoon', 'isTyphoonCompare', 'curStyle', 'MAP', html.match(/function secModeHidden\(s\) \{[\s\S]*?\n\}/)[0] + '; return secModeHidden("typhoonPlaces");')({ style: 'x' }, () => ty, () => cmp, () => ({}), { styles: {} });
+  assert.deepEqual([hid(true, false), hid(true, true), hid(false, false)], [false, false, true]);
+  assert.ok(html.indexOf('data-sec="typhoonCompare">') < html.indexOf('data-sec="typhoonPlaces">'), '비교 지도에선 태풍 비교·태풍별 탭 아래');
+  assert.match(html, /if \(isTy\) buildTyphoonPlacesPanel\(\);/);
+  const rig = html.slice(html.indexOf('// 비교 지도: 리깅'), html.indexOf("name: '태풍 비교 리깅'"));
+  assert.match(rig, /data-place-dot[\s\S]*data-place-label[\s\S]*data-place-leader/); assert.doesNotMatch(rig, /\['#L_typhoon', '#L_typhoonLabels', '#L_title'/);
+  assert.equal(html.split("stat('place', '지명표시', 'pin')").length, 2); assert.match(html, /\n    \}\n    if \(\(S\.typhoon && S\.typhoon\.places \|\| \[\]\)\.length\) stat\('place'/);
+});
+
 test('일반 모드 경로선에도 같은 굵기 설정을 적용한다', () => {
   assert.match(html, /const trackW = Math\.max\(1, \+T\.lineWidth \|\| 5\)/);
   assert.match(html, /const pastTrackW = Math\.max\(1\.5, trackW \* 0\.55\)/);

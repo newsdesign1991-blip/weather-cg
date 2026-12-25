@@ -485,7 +485,10 @@ async function sendToAE() {
         const T = S.typhoon;
         const bl = rigBleed();
         // GEOlayers 길: 바탕 지도는 GEOlayers가 그린다 — 지도에 붙는 겹(지명 등)만 투명 PNG로, 남한 강조는 따로(스크린 혼합)
-        const bg = addFile(geoMode ? await aeGeoOverlayBlob(bleedOpt(bl)) : await svgBlob((c) => { for (const id of ['#L_typhoon', '#L_typhoonLabels', '#L_title', '#L_legend', '#L_refImg']) c.querySelector(id)?.remove(); }, false, bleedOpt(bl)));
+        const bg = addFile(geoMode ? await aeGeoOverlayBlob(bleedOpt(bl)) : await svgBlob((c) => {   // 지명표시(원+이름표)는 배경에 구워 넣는다 — 단일 태풍과 같게
+          for (const id of ['#L_title', '#L_legend', '#L_refImg']) c.querySelector(id)?.remove();
+          for (const id of ['#L_typhoon', '#L_typhoonLabels']) { const ly = c.querySelector(id); if (ly) [...ly.children].forEach((ch) => { if (!ch.hasAttribute('data-place-dot') && !ch.hasAttribute('data-place-label') && !ch.hasAttribute('data-place-leader')) ch.remove(); }); }
+        }, false, bleedOpt(bl)));
         if (geoMode) { const kb = await aeGeoKrBlob(bleedOpt(bl)); if (kb) geoKr = addFile(kb); }
         const ls = (typhoonStyleDefaults().labelStyle) || {};
         // 예보마다 진행 곡선(화면 renderAnimFrameBody): 비교 막대 → 없으면 메인 경로 막대 → 둘 다 없으면 처음부터 전부(정적)

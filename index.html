@@ -488,16 +488,6 @@
       </div>
     </div>
 
-    <div class="sec special" data-sec="typhoonPlaces">
-      <h3>지명표시</h3>
-      <div class="body">
-        <div class="row wide"><input type="text" id="placeInput" placeholder="지명 입력 (예: 서울, 오키나와)" style="flex:1"><button id="placeAdd" style="flex:0 0 auto">지명</button><button id="placeAddSub" style="flex:0 0 auto" title="흰 점 + 작은 흰 글씨(박스·선 없음)">부지명</button></div>
-        <p class="hint" style="margin:2px 0 6px"><b>지명</b>=원+이름표 · <b>부지명</b>=흰 점+글씨. 끌어서 옮겨요.</p>
-        <div class="row"><label>이름표 크기</label><input type="range" id="placeSize" min="16" max="80" step="1"><span class="v" id="placeSizeV"></span></div>
-        <div id="placeList"></div>
-      </div>
-    </div>
-
     <div class="sec special" data-sec="typhoonCompare">
       <h3>태풍 비교</h3>
       <div class="body">
@@ -541,6 +531,16 @@
         <div class="subhead">비교 예보 <span>· 태풍마다 설정</span></div>
         <div id="tycList"></div>
         <p class="hint" style="margin:2px 0">선 이름은 <b>끌어서</b> 옮기고 <b>더블클릭</b>으로 고쳐요.</p>
+      </div>
+    </div>
+
+    <div class="sec special" data-sec="typhoonPlaces">
+      <h3>지명표시</h3>
+      <div class="body">
+        <div class="row wide"><input type="text" id="placeInput" placeholder="지명 입력 (예: 서울, 오키나와)" style="flex:1"><button id="placeAdd" style="flex:0 0 auto">지명</button><button id="placeAddSub" style="flex:0 0 auto" title="흰 점 + 작은 흰 글씨(박스·선 없음)">부지명</button></div>
+        <p class="hint" style="margin:2px 0 6px"><b>지명</b>=원+이름표 · <b>부지명</b>=흰 점+글씨. 끌어서 옮겨요.</p>
+        <div class="row"><label>이름표 크기</label><input type="range" id="placeSize" min="16" max="80" step="1"><span class="v" id="placeSizeV"></span></div>
+        <div id="placeList"></div>
       </div>
     </div>
 
@@ -1597,14 +1597,14 @@ API마다 <b>활용신청</b>을 따로 해야 합니다 — 키가 맞아도 �
 <script src="js/core.js?v=30313690"></script>
 <script src="js/brush.js?v=035193cf"></script>
 <script src="js/brush-ui.js?v=6faf3832"></script>
-<script src="js/map-build.js?v=e2315d7c"></script>
+<script src="js/map-build.js?v=085947bf"></script>
 <script src="js/map-render.js?v=622ac3c8"></script>
 <script src="js/gl-basemap.js?v=52c13008"></script>
 <script src="js/sat-mip.js?v=5450c913"></script>
 <script src="js/vf-legend.js?v=104ed949"></script>
 <script src="js/labels-mountains.js?v=f546eea7"></script>
 <script src="js/typhoon-core.js?v=8c846cff"></script>
-<script src="js/typhoon-render.js?v=0e24abce"></script>
+<script src="js/typhoon-render.js?v=42756982"></script>
 <script src="js/typhoon-panel.js?v=4c5b6b20"></script>
 <script src="js/typhoon-api.js?v=34f4e34b"></script>
 <script src="js/typhoon-jtwc.js?v=cde1c8b2"></script>
@@ -1633,20 +1633,20 @@ API마다 <b>활용신청</b>을 따로 해야 합니다 — 키가 맞아도 �
 <script src="js/export-image.js?v=17685ce8"></script>
 <script src="js/export-video.js?v=8a027cd7"></script>
 <script src="js/export-blobs.js?v=208d0391"></script>
-<script src="js/ae-export.js?v=6147ec5f"></script>
+<script src="js/ae-export.js?v=99b1d74b"></script>
 <script src="js/ae-geo.js?v=5a2d497a"></script>
 <script src="js/export-dialog.js?v=7c347b4d"></script>
 <script src="js/project-io.js?v=727be0b2"></script>
 <script src="js/wiring.js?v=2e45568a"></script>
 <script src="js/anim.js?v=d0e07bc8"></script>
 <script src="js/anim-change.js?v=a79e4306"></script>
-<script src="js/timeline-plan.js?v=2dd05e9b"></script>
+<script src="js/timeline-plan.js?v=53dc3d2b"></script>
 <script src="js/timeline-ui.js?v=8c3c0a46"></script>
 <script src="js/timeline-input.js?v=22cf7021"></script>
 <script src="js/floating-panels.js?v=375a2c20"></script>
 <script src="js/tour.js?v=0d14b1f8"></script>
 <script src="js/app-update.js?v=78a98de4"></script>
 <script src="js/llm-link.js?v=9a4a5dab"></script>
-<script src="js/llm-map.js?v=1278621a"></script>
+<script src="js/llm-map.js?v=535520f9"></script>
 <script src="js/llm-anim.js?v=a83c9173"></script>
 <script src="js/boot.js?v=0de56b5d"></script>
