@@ -120,7 +120,7 @@ function mcp(exe) {
   r = await c.call('paint_regions', { items: [{ regions: ['서울'], color: '빨강' }] }); ok('시작 화면에서 칠하기는 거절', r.err && /set_scene/.test(r.text), r.text);
   r = await c.call('set_scene', { map: 'sgg' }); ok('시작엔 둘 다 있어야', r.err && /cg 와 map/.test(r.text), r.text);
   r = await c.call('set_scene', { map: 'sgg', cg: 'normal' }); ok('장면 시작', !r.err && r.j.map === 'sgg' && r.j.cg === '노말 CG', r.text.slice(0, 300));
-  await sleep(500); ok('안내 창·장면 설정 창이 저절로 닫힘', await ev('!document.querySelector("#tossOv") && !cgSetupIsOpen()'));
+  await sleep(500); const left = () => ev('JSON.stringify([document.querySelector("#tossOv") && document.querySelector("#tossOv").className + " | " + document.querySelector("#tossOv .tossTitle").textContent, cgSetupIsOpen()])'); let l0 = await left(); for (let i = 0; i < 25 && l0 !== '[null,false]'; i++) { await sleep(100); l0 = await left(); } ok('안내 창·장면 설정 창이 저절로 닫힘', l0 === '[null,false]', l0);   // 닫히는 움직임(.34초)이 늦을 수 있어 3초까지 기다린다
 
   const u0 = await ev('undoStack.length');
   r = await c.call('paint_regions', { items: [{ regions: ['강원', '경상남도', '경기 광주시'], color: '#FA2E1E' }, { regions: ['고성', '없는곳', '광주'], color: '하늘색' }] });
