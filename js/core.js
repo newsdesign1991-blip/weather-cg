@@ -217,7 +217,7 @@ function setSeoulDefaultView() { Object.assign(S.map, seoulView()); }
 // S.style이 없는 스타일을 가리키면(예: seoul-map-data.js 로드 실패 + 저장값이 seoul) 시도군으로 폴백.
 const curStyle = () => MAP.styles[S.style] || MAP.styles.sgg;
 // 저장·되돌리기·불러오기로 S를 통째로 바꾼 뒤 부른다 — 없는 지도 종류면 S.style 자체를 시도군으로(데이터 키도 맞게).
-const normStyle = () => { if (!MAP.styles[S.style]) S.style = 'sgg'; };
+const normStyle = () => { if (!MAP.styles[S.style]) S.style = 'sgg'; if (typeof wrnSplitState === 'function') wrnSplitState(); };
 const curZones = () => curStyle().zones;
 // 시도선은 지도 종류마다 다르다 — 특보 지도는 기상청 데이터에서, 나머지는 행정동 데이터에서 뽑았다.
 // 출처가 다른 시도선을 얹으면 경계가 0.2~0.6km 어긋난다.

@@ -59,7 +59,7 @@ test('카드 9장 — 순서·이름·한 줄 설명, 이모지 없음, 모든 �
 test('칠하는 구분 이름·구역 수 — 하드코딩 없이 도형에서 센다', () => {
   const X = appCtx().X;
   const t = Object.fromEntries(Object.keys(X.MAP.styles).map((k) => [k, X.mapUnitText(k)]));
-  assert.deepEqual(t, { sgg: '시군 173곳', sido: '시도 16곳', warn: '특보구역 235곳', warnsea: '특보구역 235곳 + 바다 44곳', typhoon: '', typhoonCompare: '', seoul: '동 427곳', life: '시군구 230곳', dust: '시군구 230곳', dustFcst: '예보 권역 19곳' });
+  assert.deepEqual(t, { sgg: '시군 173곳', sido: '시도 16곳', warn: '특보구역 235곳', warnsea: '특보구역 235곳 + 바다 48곳', typhoon: '', typhoonCompare: '', seoul: '동 427곳', life: '시군구 230곳', dust: '시군구 230곳', dustFcst: '예보 권역 19곳' });
   assert.equal(X.cardLabelOf('sido'), '예상 강수·적설 · 시도');
   assert.equal(X.cardLabelOf('sgg'), '예상 강수·적설 · 시군');
   assert.equal(X.cardLabelOf('life'), '생활기상');

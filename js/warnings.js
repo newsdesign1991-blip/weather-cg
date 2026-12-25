@@ -12,24 +12,14 @@ const WRN_ID_NOW = Object.fromEntries(('80110:130110 80120:130120 80200:050300 8
   + '81000:051400 81100:051700 81200:051900 81300:052100 81400:052200 81500:052300 81600:052600 81710:052710 81720:052720 81810:052810 81820:052820 81910:052910 81920:052920 '
   + '82010:053010 82020:053020 82110:053110 82120:053120 82210:053210 82220:053220 82310:053310 82320:053320 82410:053410 82420:053420 82500:052500')
   .split(' ').map((p) => { const [a, b] = p.split(':'); return ['L11' + a, 'L1' + b]; }));
-// 같은 날 둘로 나뉜 먼바다 — 지도엔 나뉘기 전 모양뿐이라, 두 쪽에 같은 특보가 내렸을 때만 한 구역으로 칠한다(wrnJoinSplit).
-// 한쪽에만 내리면 칠하지 않고 '지도에 없는 구역'으로 알린다 — 안 내린 바다까지 칠하면 틀린 그림이 된다
-const WRN_SPLIT = {
-  S1252010: ['서해중부안쪽먼바다', 'S1252110', 'S1252210'], S1252020: ['서해중부바깥먼바다', 'S1252120', 'S1252220'],
-  S1324020: ['제주도남쪽바깥먼바다', 'S1324120', 'S1324220'], S1312010: ['남해동부안쪽먼바다', 'S1312030', 'S1312040'],
-};
-function wrnJoinSplit(rows) {
-  let out = rows;
-  for (const [id, [ko, ...parts]] of Object.entries(WRN_SPLIT)) {
-    const mine = out.filter((r) => parts.includes(r.id)); if (!mine.length) continue;
-    const key = (r) => r.wrn + '|' + r.lvl, whole = new Set(mine.map(key).filter((k) => parts.every((p) => mine.some((r) => r.id === p && key(r) === k)))), done = new Set();
-    out = out.flatMap((r) => {
-      if (!parts.includes(r.id) || !whole.has(key(r))) return [r];
-      if (done.has(key(r))) return [];
-      done.add(key(r)); return [{ ...r, id, ko }];
-    });
-  }
-  return out;
+// 같은 날 둘로 나뉜 먼바다 — 지도는 새 구역(build/08-warn-20261125.js). 그 전 날짜를 부르거나 그 전에 저장한 작업을 열면 옛 번호가 오니 두 쪽 모두로 펼친다
+const WRN_SPLIT = { S1252010: ['S1252110', 'S1252210'], S1252020: ['S1252120', 'S1252220'], S1324020: ['S1324120', 'S1324220'], S1312010: ['S1312030', 'S1312040'] };
+const wrnIdsNow = (id) => WRN_SPLIT[id] || [WRN_ID_NOW[id] || id];
+// 저장된 작업·되돌리기 기록의 옛 구역 번호를 지금 지도 것으로(normStyle 이 부른다)
+function wrnSplitState() {
+  const SF = S.seaFills;
+  for (const [old, ids] of Object.entries(WRN_SPLIT)) if (SF && SF[old]) { for (const id of ids) SF[id] = SF[id] || SF[old]; delete SF[old]; }
+  if (Array.isArray(S.wrnActive) && S.wrnActive.some((r) => r && wrnIdsNow(r.id)[0] !== r.id)) S.wrnActive = S.wrnActive.flatMap((r) => wrnIdsNow(r.id).map((id) => ({ ...r, id })));
 }
 function parseWrn(txt) {
   const out = [];
@@ -37,7 +27,7 @@ function parseWrn(txt) {
     if (!line || line.trim().startsWith('#')) continue;
     const p = line.split(',').map((s) => s.trim());
     if (p.length < 9 || !/^[LS]\d/.test(p[2])) continue;
-    out.push({ id: WRN_ID_NOW[p[2]] || p[2], ko: p[3], tmfc: p[4], tmef: p[5], wrn: p[6], lvl: p[7], cmd: p[8] });
+    for (const id of wrnIdsNow(p[2])) out.push({ id, ko: p[3], tmfc: p[4], tmef: p[5], wrn: p[6], lvl: p[7], cmd: p[8] });
   }
   return out;
 }
@@ -260,7 +250,7 @@ function wrnReadText(txt) {
 function wrnSummarize(events, at) {
   const t = String(at || '999999999999');
   const ev = Array.isArray(events) ? events : [];
-  const active = wrnJoinSplit(activeWrnRows(ev, t));
+  const active = activeWrnRows(ev, t);
   const label = (r) => `${r.wrn || ''} ${r.lvl || ''}`.trim();
   const uniq = (a) => Array.from(new Set(a.filter(Boolean)));
   const eff = active.filter((r) => !isPre(r.lvl));

@@ -446,16 +446,20 @@ test('전남광주통합시 새 구역 번호 — 앱 지도의 같은 땅으로
     L1181300: '목포', L1181400: '신안(흑산면제외)', L1181500: '진도', L1181600: '거문도.초도', L1181710: '영광(낙월면 제외)', L1181720: '영광낙월면', L1181810: '나주동남부', L1181820: '나주서북부', L1181910: '곡성북부', L1181920: '곡성남부', L1182010: '구례평지', L1182020: '구례산간',
     L1182110: '고흥북부', L1182120: '고흥남부', L1182210: '해남북부', L1182220: '해남남부', L1182310: '완도(여서도 제외)', L1182320: '완도여서도', L1182410: '무안북부', L1182420: '무안남부', L1182500: '흑산도.홍도' };
   assert.deepEqual(Object.fromEntries(Object.entries(ids).map(([a, b]) => [a, zones.get(b)])), now);
-  for (const [id, [ko]] of Object.entries(split)) assert.equal(zones.get(id), ko);
+  assert.deepEqual(Object.fromEntries(Object.values(split).flat().map((id) => [id, zones.get(id)])), { S1252110: '서해중부북쪽안쪽먼바다', S1252210: '서해중부남쪽안쪽먼바다', S1252120: '서해중부북쪽바깥먼바다', S1252220: '서해중부남쪽바깥먼바다',
+    S1324120: '제주도남동쪽바깥먼바다', S1324220: '제주도남서쪽바깥먼바다', S1312030: '남해동부안쪽먼바다', S1312040: '남해동부중간먼바다' });
+  for (const old of Object.keys(split)) assert.ok(!zones.has(old), old);
   const [r, old] = c.parseWrn([row('L1180600', '여수시', '202612251650', '202612251650', '강풍', '경보', '변경'), row('L1051000', '여수시', '202611200000', '202611200000', '강풍', '경보', '발표')].join('\n'));
   assert.deepEqual([r.id, r.ko, old.id], ['L1051000', '여수시', 'L1051000']);   // 바뀌기 전 날짜의 옛 번호도 그대로
 });
-test('둘로 나뉜 먼바다 — 두 쪽이 같은 특보일 때만 한 구역으로', () => {
-  const { wrnSummarize, parseWrn } = ctx(), T = '202612251700';
-  const got = (...rows) => plain(wrnSummarize(parseWrn(rows.map(([id, lvl]) => row(id, id, T, T, '풍랑', lvl, '발표')).join('\n')), T).active.map((r) => [r.id, r.lvl]));
-  assert.deepEqual(got(['S1252110', '경보'], ['S1251100', '주의'], ['S1252210', '경보']), [['S1252010', '경보'], ['S1251100', '주의']]);
-  assert.deepEqual(got(['S1252110', '경보'], ['S1252210', '주의']), [['S1252110', '경보'], ['S1252210', '주의']], '단계가 다르면 합치지 않음');
-  assert.deepEqual(got(['S1324120', '경보']), [['S1324120', '경보']], '한쪽뿐이면 지도에 없는 구역으로 남아 알림');
+test('둘로 나뉜 먼바다 — 새 번호는 제 구역에, 옛 번호(지난 날짜·저장된 작업)는 두 쪽 모두로', () => {
+  const c = ctx(), T = '202612251700', ids = (...a) => plain(c.parseWrn(a.map((id) => row(id, id, T, T, '풍랑', '경보', '발표')).join('\n')).map((r) => r.id));
+  assert.deepEqual(ids('S1252110', 'S1251100'), ['S1252110', 'S1251100']); assert.deepEqual(ids('S1252010'), ['S1252110', 'S1252210']);
+  c.S = { seaFills: { S1324020: '#111111', S1324120: '#222222', S1251100: '#333333' }, wrnActive: [{ id: 'S1312010', wrn: '풍랑', lvl: '주의' }, { id: 'L1180600', wrn: '강풍', lvl: '경보' }, { id: 'L1010200', wrn: '강풍', lvl: '주의' }] };
+  c.wrnSplitState(); c.wrnSplitState();
+  assert.deepEqual(plain(c.S.seaFills), { S1324120: '#222222', S1251100: '#333333', S1324220: '#111111' });
+  assert.deepEqual(plain(c.S.wrnActive.map((r) => r.id)), ['S1312030', 'S1312040', 'L1051000', 'L1010200']);
+  c.S = {}; c.wrnSplitState();   // 특보를 안 쓴 작업
 });
 test('구역 점검 도구 — 모르는 번호만 찾아냄', () => {
   const { missingZones } = require('../tools/check-wrn-zones.cjs'), l = (id, up, ko, ed = '210012310000') => `${id} 202611250900 ${ed} 00000013 ${up} ${ko} ${ko}`;

@@ -405,7 +405,7 @@ function cardLabelOf(st) {
 // 칠하는 구분 이름(배지·장면 설정·사이드바·구역선 이름 공용). 도형에 unit이 있으면 그것.
 const MAP_UNIT = { sgg: '시군', sido: '시도', warn: '특보구역', warnsea: '특보구역', seoul: '동', life: '시군구', dust: '시군구', dustFcst: '예보 권역' };
 const mapUnitOf = (st) => { const k = st || S.style; return (MAP.styles[k] && MAP.styles[k].unit) || MAP_UNIT[k] || '구역'; };
-// 구역 수 — '230곳', 특보 + 해상은 '235곳 + 바다 44곳', 구역 칠하기가 없는 지도(태풍)는 ''. 개수는 하드코딩하지 않는다(인셋 조각의 같은 id는 하나로).
+// 구역 수 — '230곳', 특보 + 해상은 '235곳 + 바다 48곳', 구역 칠하기가 없는 지도(태풍)는 ''. 개수는 하드코딩하지 않는다(인셋 조각의 같은 id는 하나로).
 const _mapUnitN = new Map();
 function mapUnitCount(st) {
   const k = st || S.style, v = MAP.styles[k];

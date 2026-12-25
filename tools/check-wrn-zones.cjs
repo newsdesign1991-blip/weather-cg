@@ -1,18 +1,17 @@
 // 기상청 특보구역 번호가 앱 지도와 맞는지 본다 — node tools/check-wrn-zones.cjs   (인터넷 필요, 몇 초)
 // 기상청은 구역 번호를 예고 없이 바꾼다(2026-11-25 전남·광주 34곳이 한 번에 바뀌어 지도에서 통째로 빠졌다). 어긋나면 목록을 찍고 1로 끝난다.
-// 고칠 곳: 번호만 바뀜 → js/warnings.js WRN_ID_NOW · 나뉨 → WRN_SPLIT 또는 지도(build/05-warn-zones.js)
+// 고칠 곳: 번호만 바뀜 → js/warnings.js WRN_ID_NOW · 나뉨·경계가 옮겨짐 → 지도(build/08-warn-20261125.js 처럼 새 wrnArea.geojson 으로) + WRN_SPLIT
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.join(__dirname, '..'), read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 // reg = wrn_reg 응답 글, tm = 'YYYYMMDDHHMM' → 지금 쓰는 맨 아래 구역 가운데 앱이 못 그리는 것 [{ id, name }]
 function missingZones(reg, tm) {
   const w = { window: {} }; vm.createContext(w); vm.runInContext(read('map-data.js'), w);
-  const src = read('js/warnings.js'), a = src.indexOf('const WRN_ID_NOW'), b = src.indexOf('function wrnJoinSplit');
-  const { ids, split } = vm.runInContext(`(() => { ${src.slice(a, b)}; return { ids: WRN_ID_NOW, split: WRN_SPLIT }; })()`, w);
-  const M = w.window.KOREA_MAP, known = new Set([...M.styles.warn.zones, ...M.sea].map((z) => z.id)), parts = new Set(Object.values(split).flatMap((v) => v.slice(1)));
+  const src = read('js/warnings.js'), a = src.indexOf('const WRN_ID_NOW'), ids = vm.runInContext(`(() => { ${src.slice(a, src.indexOf('const WRN_SPLIT', a))}; return WRN_ID_NOW; })()`, w);
+  const M = w.window.KOREA_MAP, known = new Set([...M.styles.warn.zones, ...M.sea].map((z) => z.id));
   const rows = String(reg).split(/\r?\n/).filter((l) => /^[LS]\d{7}\s/.test(l)).map((l) => { const p = l.trim().split(/\s+/); return { id: p[0], st: p[1], ed: p[2], up: p[4], name: p[5] }; }).filter((r) => r.st <= tm && r.ed > tm);
   const ups = new Set(rows.map((r) => r.up));
-  return { total: rows.length, missing: rows.filter((r) => !ups.has(r.id) && !/^S2/.test(r.id) && !known.has(ids[r.id] || r.id) && !parts.has(r.id)).map(({ id, name }) => ({ id, name })) };   // S2 = 평수구역·연안바다(지도에 안 그림)
+  return { total: rows.length, missing: rows.filter((r) => !ups.has(r.id) && !/^S2/.test(r.id) && !known.has(ids[r.id] || r.id)).map(({ id, name }) => ({ id, name })) };   // S2 = 평수구역·연안바다(지도에 안 그림)
 }
 module.exports = { missingZones };
 

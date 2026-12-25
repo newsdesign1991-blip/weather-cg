@@ -48,7 +48,7 @@ test('Seoul paint overlay follows layer-split zone fills in image/AE exports', (
 });
 
 test('missing map styles fall back instead of crashing', () => {
-  assert.match(html, /const normStyle = \(\) => \{ if \(!MAP\.styles\[S\.style\]\) S\.style = 'sgg'; \};/);
+  assert.match(html, /const normStyle = \(\) => \{ if \(!MAP\.styles\[S\.style\]\) S\.style = 'sgg'; if \(typeof wrnSplitState === 'function'\) wrnSplitState\(\); \};/);
   assert.match(fn('renderInsets'), /curStyle\(\)\.noInsets/);
   assert.match(fn('renderSea'), /curStyle\(\)\.sea/);
   assert.match(fn('applyState'), /normStyle\(\)/);
